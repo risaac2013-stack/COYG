@@ -17,7 +17,7 @@ if [[ -n "$MUSIC" ]]; then
   chain+="[mus][key]sidechaincompress=threshold=0.03:ratio=6:attack=15:release=350[duck];"
   inputs+=(-i out/sfx.wav)
   chain+="[8:a]aresample=48000,volume=-6dB[fx];"
-  chain+="[vo][duck][fx]amix=inputs=3:normalize=0,loudnorm=I=-14:TP=-1:LRA=11[out]"
+  chain+="[vo][duck][fx]amix=inputs=3:normalize=0,alimiter=limit=0.5:attack=2:release=60:level=false,loudnorm=I=-14:TP=-1:LRA=11[out]"
 else
   chain+="[key]anullsink;[vo]loudnorm=I=-14:TP=-1:LRA=11[out]"
 fi
@@ -27,6 +27,6 @@ echo done
 # second pass: measured loudnorm to hit -14 LUFS / -1 dBTP accurately
 J=$(ffmpeg -v info -i out/eze-jamais-deux-sans-trois.mp4 -af loudnorm=I=-14:TP=-1:LRA=11:print_format=json -f null - 2>&1 | sed -n '/^{/,/^}/p')
 get(){ echo "$J" | python3 -c "import json,sys;print(json.load(sys.stdin)['$1'])"; }
-ffmpeg -y -v error -i out/eze-jamais-deux-sans-trois.mp4 -af "loudnorm=I=-14:TP=-1:LRA=11:measured_I=$(get input_i):measured_TP=$(get input_tp):measured_LRA=$(get input_lra):measured_thresh=$(get input_thresh):offset=$(get target_offset):linear=true" \
+ffmpeg -y -v error -i out/eze-jamais-deux-sans-trois.mp4 -af "loudnorm=I=-14:TP=-1:LRA=11:measured_I=$(get input_i):measured_TP=$(get input_tp):measured_LRA=$(get input_lra):measured_thresh=$(get input_thresh):offset=$(get target_offset):linear=true,alimiter=limit=0.79:attack=1:release=50:level=false" \
   -c:v copy -c:a aac -b:a 192k -ar 48000 out/tmp.mp4 && mv out/tmp.mp4 out/eze-jamais-deux-sans-trois.mp4
 echo "loudness pass done"
