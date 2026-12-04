@@ -1,15 +1,31 @@
+/* Charte du logo : fond nuit, crème, rouge, gris ardoise. Typo Saira Condensed (titres) + Saira (texte). */
+:root {
+  --night: #0E1116;
+  --night-2: #181C24;
+  --cream: #F2EAD8;
+  --red: #E0251B;
+  --slate: #9AA3B5;
+  --line: rgba(242, 234, 216, .14);
+}
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
 body {
-  font-family: Inter, system-ui, sans-serif;
-  color: #14142b;
-  background: linear-gradient(#c9c3f0, #ead6f2);
+  font-family: Saira, system-ui, sans-serif;
+  color: var(--cream);
+  background: radial-gradient(120% 90% at 50% 20%, #EEF0F3 0%, #D5D8DE 60%, #C3C7CF 100%);
   overflow: hidden;
 }
 .app { position: fixed; inset: 0; }
 h1, h2, h3 { margin: 0; }
-.muted { color: #4a4766; margin: 0; }
-.dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.muted { color: var(--slate); margin: 0; }
+.red { color: var(--red); }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1.5px rgba(242,234,216,.55); }
+.panel, .brand, .feed, .card, .modal, .poles button {
+  background: rgba(14, 17, 22, .92);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 32px rgba(14, 17, 22, .28);
+}
 
 /* En-tête */
 .top {
@@ -18,95 +34,100 @@ h1, h2, h3 { margin: 0; }
   pointer-events: none;
 }
 .top > * { pointer-events: auto; }
-.brand { display: flex; gap: 12px; align-items: center; background: rgba(255,255,255,.88); border: 3px solid #14142b; border-radius: 12px; padding: 10px 14px; box-shadow: 4px 4px 0 #14142b; }
-.logo { width: 42px; height: 42px; background: #d7192d; color: #fff; border: 3px solid #14142b; display: grid; place-items: center; font: 700 18px 'Pixelify Sans', sans-serif; }
-.brand h1 { font: 700 24px/1 'Pixelify Sans', sans-serif; }
-.brand p { margin: 4px 0 0; font-size: 13px; color: #3d3a5c; }
-.poles { display: flex; flex-wrap: wrap; gap: 6px; max-width: 640px; justify-content: flex-end; }
+.brand { display: flex; gap: 14px; align-items: center; border-radius: 16px; padding: 10px 18px 10px 10px; }
+.logo { width: 96px; height: auto; border-radius: 10px; display: block; }
+.brand h1 { font: 700 26px/1 'Saira Condensed', sans-serif; letter-spacing: .01em; }
+.brand p { margin: 5px 0 0; font-size: 14px; color: var(--slate); }
+.poles { display: flex; flex-wrap: wrap; gap: 6px; max-width: 660px; justify-content: flex-end; }
 .poles button {
-  display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px;
-  background: rgba(255,255,255,.9); border: 2px solid #14142b; border-radius: 999px;
-  font: 600 13px Inter, sans-serif; cursor: pointer;
+  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px;
+  border-radius: 999px; color: var(--cream);
+  font: 600 16px 'Saira Condensed', sans-serif; letter-spacing: .02em; cursor: pointer;
 }
-.poles button:hover { background: #fff; transform: translateY(-1px); }
+.poles button:hover { border-color: var(--red); }
+.poles button:focus-visible, .btn:focus-visible, .team button:focus-visible, .icon-btn:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 
 /* Étiquettes 3D */
 .room-tag {
-  display: flex; align-items: center; gap: 6px; white-space: nowrap;
-  background: #fff; border: 2px solid; padding: 3px 9px;
-  font: 500 14px 'Pixelify Sans', sans-serif; box-shadow: 2px 2px 0 rgba(0,0,0,.25);
+  display: flex; align-items: center; gap: 7px; white-space: nowrap;
+  background: rgba(14, 17, 22, .9); color: var(--cream); border-radius: 999px; padding: 4px 12px;
+  font: 600 16px 'Saira Condensed', sans-serif; letter-spacing: .02em;
+  box-shadow: 0 6px 14px rgba(0,0,0,.25);
   user-select: none; pointer-events: none;
 }
-.room-dot { width: 8px; height: 8px; display: inline-block; }
+.stadium-tag { background: var(--red); font-size: 18px; padding: 5px 16px; }
+.room-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 1.5px rgba(242,234,216,.55); }
 .bubble {
-  display: flex; align-items: center; gap: 4px; white-space: nowrap;
-  background: #fff; border: 2px solid #14142b; border-radius: 10px; padding: 2px 7px;
-  font: 500 13px 'Pixelify Sans', sans-serif; animation: pop .25s ease-out;
+  display: flex; align-items: center; gap: 5px; white-space: nowrap;
+  background: #fff; color: var(--night); border-radius: 999px; padding: 3px 10px;
+  font: 600 15px 'Saira Condensed', sans-serif; box-shadow: 0 4px 10px rgba(0,0,0,.2);
+  animation: pop .25s ease-out;
 }
 .bubble-emoji { font-size: 15px; }
 @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 /* Fil en direct */
 .feed {
-  position: absolute; z-index: 500; left: 16px; bottom: 16px; width: min(340px, calc(100% - 32px));
-  background: rgba(255,255,255,.9); border: 3px solid #14142b; border-radius: 12px; padding: 12px 14px;
-  box-shadow: 4px 4px 0 #14142b;
+  position: absolute; z-index: 500; left: 16px; bottom: 16px; width: min(360px, calc(100% - 32px));
+  border-radius: 16px; padding: 14px 16px;
 }
-.feed h2 { font: 700 15px 'Pixelify Sans', sans-serif; display: flex; align-items: center; gap: 8px; }
-.feed h2::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #d7192d; animation: blink 1.2s infinite; }
-@keyframes blink { 50% { opacity: .2; } }
-.feed ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
-.feed li { display: flex; align-items: center; gap: 8px; animation: slide .3s ease-out; }
+.feed h2 { font: 700 18px 'Saira Condensed', sans-serif; letter-spacing: .03em; display: flex; align-items: center; gap: 8px; }
+.feed h2::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--red); box-shadow: 0 0 10px var(--red); animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.feed ul { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.feed li { display: flex; align-items: center; gap: 9px; animation: slide .3s ease-out; }
 @keyframes slide { from { opacity: 0; transform: translateY(-6px); } }
-.hint { position: absolute; bottom: 16px; right: 16px; margin: 0; font-size: 12px; color: #3d3a5c; background: rgba(255,255,255,.7); padding: 6px 10px; border-radius: 8px; }
+.hint { position: absolute; z-index: 400; bottom: 16px; right: 16px; margin: 0; font-size: 13px; color: var(--night); background: rgba(255,255,255,.75); padding: 6px 12px; border-radius: 999px; }
 
 /* Fiche agent */
 .card {
-  position: absolute; z-index: 1000; right: 16px; top: 120px; width: min(380px, calc(100% - 32px)); max-height: calc(100% - 140px); overflow: auto;
-  background: #fff; border: 3px solid #14142b; border-radius: 14px; box-shadow: 6px 6px 0 #14142b;
-  padding: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px;
+  position: absolute; z-index: 1000; right: 16px; top: 130px; width: min(390px, calc(100% - 32px)); max-height: calc(100% - 150px); overflow: auto;
+  border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 11px; font-size: 15px;
   animation: slide .25s ease-out;
 }
 .card p { margin: 0; line-height: 1.5; }
-.card h2 { font: 700 26px 'Pixelify Sans', sans-serif; margin-top: 4px; }
-.card h3 { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #4a4766; margin-top: 4px; }
+.card h2 { font: 700 32px/1 'Saira Condensed', sans-serif; margin-top: 6px; }
+.card h3 { font: 600 14px 'Saira Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--slate); margin-top: 4px; }
 .card-head { display: flex; gap: 14px; align-items: center; }
-.avatar { width: 60px; height: 76px; border: 3px solid; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; flex: none; }
-.avatar-head { width: 24px; height: 24px; border: 2px solid #14142b; margin-bottom: 2px; }
-.avatar-body { width: 34px; height: 30px; border: 2px solid #14142b; border-bottom: 0; }
-.chip { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 3px 8px; border-radius: 99px; }
-.now { background: #fff6d6; border: 2px solid #e3b92b; border-radius: 8px; padding: 8px 10px; }
+.avatar { width: 64px; height: 80px; border-radius: 12px; border: 2px solid; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; flex: none; overflow: hidden; }
+.avatar-head { width: 26px; height: 26px; border-radius: 50%; margin-bottom: 3px; }
+.avatar-body { width: 44px; height: 30px; border-radius: 12px 12px 0 0; }
+.chip { font: 600 13px 'Saira Condensed', sans-serif; letter-spacing: .05em; text-transform: uppercase; padding: 3px 10px; border-radius: 99px; }
+.now { background: rgba(224, 37, 27, .14); border: 1px solid rgba(224, 37, 27, .5); border-radius: 10px; padding: 9px 12px; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.tags span { border: 1.5px solid #14142b; border-radius: 99px; padding: 3px 9px; font-size: 12px; }
+.tags span { border: 1px solid var(--line); background: var(--night-2); border-radius: 99px; padding: 3px 11px; font-size: 13px; }
 .tasks { margin: 0; padding-left: 18px; }
 .team { display: flex; flex-wrap: wrap; gap: 6px; }
-.team button { min-height: 34px; padding: 0 10px; border: 1.5px solid #14142b; background: #fff; border-radius: 8px; cursor: pointer; font: 500 13px Inter, sans-serif; }
-.team button.on { background: #14142b; color: #fff; }
-.icon-btn { width: 40px; height: 40px; border: 0; background: transparent; font-size: 26px; cursor: pointer; border-radius: 8px; }
-.icon-btn:hover { background: #f1eff8; }
+.team button { min-height: 38px; padding: 0 12px; border: 1px solid var(--line); background: var(--night-2); color: var(--cream); border-radius: 10px; cursor: pointer; font: 500 14px Saira, sans-serif; }
+.team button.on { background: var(--cream); color: var(--night); }
+.icon-btn { width: 42px; height: 42px; border: 0; background: transparent; color: var(--cream); font-size: 28px; cursor: pointer; border-radius: 10px; }
+.icon-btn:hover { background: rgba(255,255,255,.08); }
 .close { position: absolute; top: 8px; right: 8px; }
 
 .btn {
-  min-height: 46px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center;
-  border: 2px solid #14142b; border-radius: 10px; background: #fff; color: #14142b;
-  font: 600 14px Inter, sans-serif; cursor: pointer; text-decoration: none;
+  min-height: 48px; padding: 0 18px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--night-2); color: var(--cream);
+  font: 700 18px 'Saira Condensed', sans-serif; letter-spacing: .03em; cursor: pointer; text-decoration: none;
 }
-.btn.primary { background: #d7192d; color: #fff; }
-.btn.primary:hover { background: #b3121f; }
+.btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
+.btn.primary:hover { background: #C21C13; }
 .btn.wide { width: 100%; margin-top: 6px; }
 
 /* Mission */
-.modal-back { position: absolute; inset: 0; background: rgba(20,20,43,.45); display: grid; place-items: center; padding: 16px; z-index: 1001; }
-.modal { width: min(640px, 100%); max-height: 100%; overflow: auto; background: #fff; border: 3px solid #14142b; border-radius: 14px; box-shadow: 6px 6px 0 #14142b; padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+.modal-back { position: absolute; inset: 0; background: rgba(14,17,22,.55); display: grid; place-items: center; padding: 16px; z-index: 1001; }
+.modal { width: min(660px, 100%); max-height: 100%; overflow: auto; border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 8px; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; }
-.modal h2 { font: 700 24px 'Pixelify Sans', sans-serif; }
-.modal label { font-weight: 600; font-size: 13px; margin-top: 6px; }
-.modal textarea { width: 100%; border: 2px solid #14142b; border-radius: 8px; padding: 10px; font: 14px/1.5 Inter, sans-serif; resize: vertical; }
-.modal textarea.prompt { background: #f7f6fb; font: 13px/1.5 ui-monospace, Menlo, monospace; }
+.modal h2 { font: 700 28px 'Saira Condensed', sans-serif; }
+.modal label { font-weight: 600; font-size: 14px; margin-top: 6px; color: var(--slate); }
+.modal textarea { width: 100%; border: 1px solid var(--line); background: var(--night-2); color: var(--cream); border-radius: 10px; padding: 12px; font: 16px/1.5 Saira, sans-serif; resize: vertical; }
+.modal textarea:focus { outline: 2px solid var(--red); }
+.modal textarea.prompt { font-size: 14px; color: #D9D2C1; }
 .modal-actions { display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
 
-@media (max-width: 700px) {
+@media (max-width: 760px) {
   .poles { display: none; }
-  .card { top: auto; bottom: 16px; max-height: 60%; }
+  .logo { width: 64px; }
+  .brand h1 { font-size: 21px; }
+  .card { top: auto; bottom: 16px; max-height: 62%; }
   .hint { display: none; }
 }

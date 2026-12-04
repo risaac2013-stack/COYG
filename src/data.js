@@ -8,14 +8,14 @@ export const ACCOUNT = {
 }
 
 export const POLES = [
-  { id: 'direction', name: 'Direction', wall: '#2A2850', floor: '#E6E3F5', shirt: '#2A2850' },
-  { id: 'actu', name: 'Actu & Mercato', wall: '#D7192D', floor: '#FBE1E4', shirt: '#D7192D' },
-  { id: 'data', name: 'Data & Stats', wall: '#2F6FDE', floor: '#DFE9FC', shirt: '#2F6FDE' },
-  { id: 'studio', name: 'Studio Vidéo', wall: '#E8572A', floor: '#FDE6DC', shirt: '#E8572A' },
-  { id: 'design', name: 'Design', wall: '#8B5CF6', floor: '#EDE5FE', shirt: '#8B5CF6' },
-  { id: 'community', name: 'Community', wall: '#14A39A', floor: '#D9F3F0', shirt: '#14A39A' },
-  { id: 'matchday', name: 'Jour de match', wall: '#C9A227', floor: '#F8EFCF', shirt: '#C9A227' },
-  { id: 'growth', name: 'Croissance', wall: '#DB2777', floor: '#FCE2EF', shirt: '#DB2777' },
+  { id: 'direction', name: 'Direction', wall: '#1F2A44', floor: '#E4E6EC', sleeve: '#1F2A44' },
+  { id: 'actu', name: 'Actu & Mercato', wall: '#C8102E', floor: '#F6E4E4', sleeve: '#FFFFFF' },
+  { id: 'data', name: 'Data & Stats', wall: '#2F6FDE', floor: '#E2E9F6', sleeve: '#2F6FDE' },
+  { id: 'studio', name: 'Studio Vidéo', wall: '#EE7B22', floor: '#F7E9DD', sleeve: '#EE7B22' },
+  { id: 'design', name: 'Design', wall: '#7C5CE0', floor: '#ECE8F7', sleeve: '#7C5CE0' },
+  { id: 'community', name: 'Community', wall: '#14A39A', floor: '#E0F1EF', sleeve: '#14A39A' },
+  { id: 'matchday', name: 'Jour de match', wall: '#D9A521', floor: '#F5EEDB', sleeve: '#E3B02B' },
+  { id: 'growth', name: 'Croissance', wall: '#D9437A', floor: '#F6E4EC', sleeve: '#E0457B' },
 ]
 
 export const AGENTS = [
@@ -150,6 +150,10 @@ export const AGENTS = [
     tasks: ['Horaires de la semaine'],
     deliverable: 'les horaires et hashtags conseillés pour chaque post de la semaine' },
 ]
+
+// Numéros de maillot
+const NUMBERS = [10, 2, 7, 11, 19, 8, 5, 9, 14, 20, 21, 6, 3, 17, 4, 22, 23, 1, 15, 12, 13, 16, 18]
+AGENTS.forEach((a, i) => { a.number = NUMBERS[i] ?? i + 1 })
 
 export function buildPrompt(agent, mission) {
   const pole = POLES.find((p) => p.id === agent.pole)

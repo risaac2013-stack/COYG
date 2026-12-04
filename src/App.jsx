@@ -6,7 +6,7 @@ import { POLES, AGENTS, ACCOUNT, buildPrompt } from './data'
 import { subscribe } from './feed'
 
 function useZoom() {
-  const calc = () => Math.max(9, Math.min(window.innerWidth / 46, window.innerHeight / 27))
+  const calc = () => Math.max(7, Math.min(window.innerWidth / 58, window.innerHeight / 40))
   const [z, setZ] = useState(calc)
   useEffect(() => {
     const on = () => setZ(calc())
@@ -94,7 +94,7 @@ function AgentCard({ agent, onClose, onMission, onSelect }) {
       <div className="card-head">
         <div className="avatar" style={{ background: pole.floor, borderColor: pole.wall }}>
           <div className="avatar-head" style={{ background: agent.skin, boxShadow: `inset 0 6px 0 ${agent.hair}` }} />
-          <div className="avatar-body" style={{ background: pole.shirt }} />
+          <div className="avatar-body" style={{ background: '#D0101E', boxShadow: `inset 7px 0 0 ${pole.sleeve}, inset -7px 0 0 ${pole.sleeve}` }} />
         </div>
         <div>
           <span className="chip" style={{ background: pole.floor, color: pole.wall }}>{pole.name}</span>
@@ -127,10 +127,10 @@ export default function App() {
 
   return (
     <div className="app">
-      <Canvas shadows dpr={[1, 2]} onPointerMissed={() => setSelectedId(null)}>
-        <OrthographicCamera makeDefault position={[30, 28, 30]} zoom={zoom} near={-100} far={200} />
+      <Canvas shadows="soft" dpr={[1, 2]} onPointerMissed={() => setSelectedId(null)}>
+        <OrthographicCamera makeDefault position={[30, 30, 17]} zoom={zoom} near={-100} far={200} />
         <OrbitControls
-          target={[0, 0, 0]}
+          target={[0, 0, -13]}
           enableDamping
           minZoom={6}
           maxZoom={70}
@@ -143,9 +143,9 @@ export default function App() {
 
       <header className="top">
         <div className="brand">
-          <div className="logo">GF</div>
+          <img className="logo" src="./logo.webp" alt="" />
           <div>
-            <h1>QG · {ACCOUNT.name}</h1>
+            <h1>Le QG · The Gunners <span className="red">Fuse</span></h1>
             <p>{POLES.length} pôles · {AGENTS.length} agents · Le Gaffer est au poste</p>
           </div>
         </div>
