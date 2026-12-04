@@ -13,7 +13,7 @@
 Not a highlight reel, not an infographic. Board pages (record card, data card) are allowed between pitch segments; the flattened board appears once.
 
 ## 2. Frame and layout (1920×1080)
-- **Corner bug** top right (x 1452–1880, y 38–114): yellow block with the cannon mark and "The Gunners Fuse", mode line below (LIVE red dot · ANALYSIS yellow · REPLAY cyan · BOARD chalk).
+- **Corner bug** top right (x 1452–1880, y 38–114): dark tile with the cannon emblem (`brand/gunners-fuse-emblem.png`), yellow block with "The Gunners Fuse", mode line below (LIVE red dot · ANALYSIS yellow · REPLAY cyan · BOARD chalk).
 - **Score bar** bottom right (x 1392–1880, y 926–996): HOME n – n AWAY + minute in a yellow box; the number rolls on the goal frame (0.5 s, yellow flash).
 - **Clock** top left (x 40–370, y 38–90), IBM Plex Mono: ▶ / ▶½ / ❚❚ / ◀◀ + the match minute (never invented seconds; "45:35" only where a source gives it).
 - **Subtitles** one line, Quicksand 600 38 px, black bar 0.64 with a 4 px yellow top edge, centred at x 880 and kept left of the score bar; words light up as they are spoken.
@@ -51,7 +51,7 @@ Quicksand (labels, titles, subtitles) · Barlow Condensed 800 italic (numbers) a
 ## 7. The drawn picture
 - Camera: pinhole 3D camera. Main broadcast camera high on the near side (≈80 m back, 27 m up), Arsenal attacking right. Reverse angle behind the shooter: right of screen = right of the goal.
 - Pitch: FIFA dimensions, mowing stripes every 5.25 m, lines 12 cm (min 1.4 px); goals with nets that bulge on the goal frame; stands as tilted planes with a crowd of coloured dots in the home side's colours; blank ad boards (no brands).
-- Players: illustrated 2D rigs (`drawPlayer`): side view on the main camera, back/front on reverse angles and board pages. Per player: skin tone, hair style (short, side, curly, long), beard, kit, number + name on the back. Drawn 2× life size on the main camera.
+- Players: illustrated 2D rigs (`drawPlayer`): side view on the main camera, back/front on reverse angles and board pages. Per player: skin tone, hair style (short, side, curly, long), beard, kit, number + name on the back. Drawn 2× life size on the main camera. Close-ups use character cards: a stylised 3D game-character render of the player (cut-out PNG), shown as a full-body figure card or a portrait pop-up (bottom-left, 250×330, top 40 % of the figure).
 - Portrait cards from reference photos only when we hold the rights (user's own, CC BY/CC0); otherwise the back-view figure with name and number.
 
 ## 8. Sound palette

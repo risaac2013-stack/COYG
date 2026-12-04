@@ -7,18 +7,22 @@ their palette, board style, player art or layout as-is.
 
 - **Name**: The Gunners Fuse (English, always written in full). "Fuse" is set in red.
 - **Tagline**: "The spark before the shot."
-- **Mark**: our own line-art field cannon, barrel up to the right, with a braided
-  fuse curling out of the breech and lit at the tip (red core, gold rays).
-  Drawn in code by `brand/brand.js` (`GF.mark`, `GF.lockup`) — never redraw it
-  by hand, and **never use or imitate a club crest** (the Arsenal cannon is a
-  registered trademark; ours must stay visibly different).
+- **Official logo** (chosen Dec 2026): filled cream field cannon with a rope fuse
+  and a sparkler spark, condensed wordmark "The Gunners **Fuse**" (Fuse in red) and a
+  spaced grey tagline. Source `brand/source/gunners-fuse-logo-ai.png` (ElevenLabs
+  image generation); keyed version `brand/gunners-fuse-logo-ai-alpha.png`; cannon
+  alone `brand/gunners-fuse-emblem.png` (corner bug, avatar). Use these files —
+  don't redraw the logo. **Never use or imitate a club crest** (the Arsenal cannon is
+  a registered trademark; ours must stay visibly different).
+- **Code fallback**: `brand/brand.js` (`GF.mark`, `GF.spark`, `GF.fuseBar`) for the
+  animated spark and fuse bar, and where an image can't be loaded.
 - **Signature device**: a fuse burning along the bottom edge as the progress bar
   (`GF.fuseBar`). The spark is the playhead.
 - **Corner bug**: show name on a yellow block with the cannon, mode line under it
   (LIVE red · ANALYSIS yellow · REPLAY cyan · BOARD chalk).
 - **End card**: question to the viewer, the goal-tally balls, then the lockup with tagline.
-- **Assets**: `brand/gunners-fuse-logo.png`, `-stacked.png`, `-avatar.png`, `-banner.png`
-  (regenerate with `node brand/assets.mjs`).
+- **Assets**: `brand/gunners-fuse-logo.png`, `-avatar.png`, `-banner.png`, built from
+  the official logo files above.
 
 ## House style: "Gunners Fuse Board"
 
@@ -54,12 +58,17 @@ Kits stay recognisable (Arsenal red body / white sleeves, Spurs white / navy) bu
 
 ## Players
 
-Illustrated 2D players drawn in code (`drawPlayer` in each video's `scene.html`):
-skin tone, hair style, beard, kit, number and name on the back. Side view on the
-broadcast camera, back/front view on reverse angles and on board pages. Players are
-drawn ~2× life size so they read at broadcast distance. For close-up portrait cards,
-use illustrations made from **reference photos we have the right to use** (user's own,
-or CC BY / CC0 with attribution) — never press/agency photos.
+Two layers:
+- **On the pitch**: illustrated 2D players drawn in code (`drawPlayer` in each video's
+  `scene.html`): skin tone, hair style, beard, kit, number and name on the back. Side
+  view on the broadcast camera, back/front on reverse angles and board pages, ~2× life
+  size so they read at broadcast distance.
+- **Character cards** (figure card, portrait pop-ups): a stylised 3D game-character
+  render, full body, bright club-style kit (red body, white sleeves, number), ball in
+  hand, neutral studio light, cut out with background removal. First one: Eze
+  (`videos/eze-jamais-deux-sans-trois/art/`). Generated with ElevenLabs image models;
+  likeness references must be photos the user chose and takes responsibility for —
+  we don't copy another channel's or game's character art.
 
 ## Goals
 

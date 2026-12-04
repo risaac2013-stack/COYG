@@ -28,6 +28,7 @@ const back = x => { x = clamp(x); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3
 const lerp = (a, b, k) => a + (b - a) * k;
 const pw = (t, keys) => { if (t <= keys[0][0]) return keys[0][1]; for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) { const [a, va] = keys[i - 1], [b, vb] = keys[i]; return lerp(va, vb, (t - a) / (b - a)); } return keys[keys.length - 1][1]; };
 const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const IMG = {}; const loadImg = (k, src) => new Promise(r => { const i = new Image(); i.onload = () => { IMG[k] = i; r(); }; i.onerror = () => r(); i.src = src; });
 const CUES = []; const cue = (t, type) => CUES.push({ t: +t.toFixed(3), type });
 
 // ---------- 3D camera ----------
@@ -306,7 +307,7 @@ function spotlight(g, x, y, rx, ry, k) { if (k <= 0) return; g.save(); g.fillSty
 // ---------- packaging ----------
 function bug(g, mode, t) {
   g.save(); g.fillStyle = C.y; g.fillRect(1452, 38, 428, 46);
-  GF.mark(g, 1460, 39, 44, t, { line: '#0C1411', fill: C.y });
+  if (IMG.emblem) { g.fillStyle = '#0C1411'; g.fillRect(1452, 38, 52, 46); const e = IMG.emblem, eh = 38, ew = e.width * eh / e.height; g.drawImage(e, 1478 - ew / 2, 42, ew, eh); } else GF.mark(g, 1460, 39, 44, t, { line: '#0C1411', fill: C.y });
   g.fillStyle = '#0C1411'; g.font = '700 26px Quicksand'; g.textAlign = 'left'; g.letterSpacing = '0px'; g.textBaseline = 'middle'; g.fillText('The Gunners Fuse', 1512, 62);
   const col = { LIVE: C.red, ANALYSIS: C.y, REPLAY: C.cy, BOARD: C.chalk }[mode] || C.chalk;
   g.fillStyle = 'rgba(8,12,14,.92)'; g.fillRect(1452, 84, 428, 30);
@@ -534,6 +535,17 @@ const PAY = {
   },
 };
 
+// portrait card: the player's character art, head and chest, pops in during a freeze
+function portrait(g, t0, t1, t, name, sub) {
+  if (!IMG.eze || t < t0 || t > t1) return; const k = back((t - t0) / .35) * (1 - clamp((t - t1 + .2) / .2));
+  const x = 60, y = 560, w = 250, h = 330; g.save(); g.translate(x + w / 2, y + h); g.scale(k, k); g.translate(-(x + w / 2), -(y + h));
+  g.fillStyle = 'rgba(8,12,14,.92)'; g.beginPath(); g.roundRect(x, y, w, h, 14); g.fill(); g.fillStyle = C.y; g.fillRect(x, y + 14, 8, h - 28);
+  g.save(); g.beginPath(); g.roundRect(x + 8, y, w - 8, h - 74, [14, 14, 0, 0]); g.clip();
+  const im = IMG.eze, sw = im.width * .78, sh = im.height * .4; const dw = w - 8, dh = dw * sh / sw; g.drawImage(im, im.width * .1, 0, sw, sh, x + 8, y + 6, dw, dh); g.restore();
+  txt(g, name, x + 28, y + h - 36, '700 34px Quicksand', C.chalk); txt(g, sub, x + 28, y + h - 12, '600 18px Barlow', C.y, { ls: 2 });
+  g.restore();
+}
+
 // ---------- board pages ----------
 function figureCard(g, x, y, h, d, t, arms, t0) {
   const k = ease((t - t0) / .5); if (k <= 0) return;
@@ -541,7 +553,8 @@ function figureCard(g, x, y, h, d, t, arms, t0) {
   g.fillStyle = 'rgba(52,130,63,.16)'; g.beginPath(); g.ellipse(x, y, h * .42, h * .09, 0, 0, 7); g.fill();
   g.strokeStyle = C.y; g.lineWidth = 6; g.shadowColor = C.y; g.shadowBlur = 16; g.beginPath(); g.ellipse(x, y, h * .3, h * .065, 0, 0, 7); g.stroke(); g.shadowBlur = 0;
   g.setLineDash([10, 10]); g.lineDashOffset = -t * 60; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, h * .4, h * .088, 0, 0, 7); g.stroke(); g.setLineDash([]);
-  drawPlayer(g, x, y, h, d, { view: 'back', arms, bob: Math.sin(t * 2) * .6 });
+  if (IMG.eze && d === PL.eze) { const im = IMG.eze, ih = h * 1.04, iw = im.width * ih / im.height, br = 1 + .012 * Math.sin(t * 1.6); g.translate(x, y); g.scale(br, br); g.drawImage(im, -iw / 2, -ih + h * .01, iw, ih); }
+  else drawPlayer(g, x, y, h, d, { view: 'back', arms, bob: Math.sin(t * 2) * .6 });
   g.restore();
 }
 function recordPage(g, t) {
@@ -634,7 +647,7 @@ function endPage(g, t) {
   reveal(g, (t - 89.75) / .5, 300, 230, 1400, 120, () => txt(g, 'Does he score on Sunday?', W / 2, 320, '700 84px Quicksand', C.chalk, { align: 'center' }));
   reveal(g, (t - 90.4) / .5, 500, 360, 1000, 80, () => txt(g, 'Tell me in the comments.', W / 2, 410, '600 40px Quicksand', C.y, { align: 'center' }));
   [0, 1, 2].forEach(i => ballSlot(g, W / 2 - 90 + i * 90, 520, 30, 90.9 + i * .2, t, i === 2 ? { dashed: true, q: true } : {}));
-  if (t > 91.6) { const k = ease((t - 91.6) / .6); g.save(); g.globalAlpha = k; g.font = '700 74px Quicksand'; const lw = 74 * 1.55 * 1.02 + g.measureText(GF.name).width; GF.lockup(g, (W - lw) / 2, 800, 74, t, { tagline: true, burn: clamp((t - 91.6) / 4) * .35 }); g.restore(); }
+  if (t > 91.6) { const k = ease((t - 91.6) / .6); g.save(); g.globalAlpha = k; g.font = '700 74px Quicksand'; const lw = 74 * 1.55 * 1.02 + g.measureText(GF.name).width; if (IMG.logo) { const lg = IMG.logo, w = 1000, h = lg.height * w / lg.width; g.drawImage(lg, (W - w) / 2, 640, w, h); } else GF.lockup(g, (W - lw) / 2, 800, 74, t, { tagline: true }); g.restore(); }
 }
 function hookTitle(g, t) {
   // five goals → two derbies → Sunday
@@ -678,14 +691,15 @@ function drawSeg(g, sg, t) {
     }
   } else if (sg.id === 'record') recordPage(g, t);
   else if (sg.id === 'when') whenPage(g, t);
-  else if (sg.id === 'g1') goal(G1, "41'");
-  else if (sg.id === 'g2') goal(t < 41.4 ? G2a : G2b, t < 41.4 ? "45:35" : "46'");
-  else if (sg.id === 'g61') goal(G61, "61'");
+  else if (sg.id === 'g1') { goal(G1, "41'"); portrait(g, 35.2, 36.4, t, 'Eze', "41' · ALREADY GONE"); }
+  else if (sg.id === 'g2') { goal(t < 41.4 ? G2a : G2b, t < 41.4 ? "45:35" : "46'"); portrait(g, 40.1, 41.35, t, 'Eze', "46' · UNMARKED"); }
+  else if (sg.id === 'g61') { goal(G61, "61'"); portrait(g, 46.4, 47.9, t, 'Eze', "61' · FOLLOWS IT IN"); }
   else if (sg.id === 'read') { const moving = readPage(g, t); mode = 'ANALYSIS'; }
   else if (sg.id === 'sunday') sundayPage(g, t);
   else if (sg.id === 'payoff') { if (t < 80.9) { const r = picture(g, { ...PAY, map: [[74.2, 0], [80.9, 0.0001]], over: null, ground: null }, t); mode = 'LIVE'; } else { goal(PAY, 'SUN?'); } PAYTITLE(g, t);
     if (t > 86.8) { const s = Math.min(3, (t - 86.8)); g.save(); g.fillStyle = 'rgba(8,12,14,.9)'; g.fillRect(820, 150, 280, 110); g.fillStyle = C.y; g.fillRect(820, 150, 8, 110); txt(g, s.toFixed(1) + ' s', 960, 210, '800 italic 64px Barlow', C.y, { align: 'center', base: 'middle' }); txt(g, 'AFTER THE TURNOVER', 960, 250, '600 16px Barlow', C.chalk, { align: 'center', ls: 2 }); g.restore(); }
     if (t > 80.6 && t < 84.2) label(g, 120, 140, 'My read', 'IF SPURS PRESS HIGH…', C.red, t - 80.6);
+    portrait(g, 84.7, 86.8, t, 'Eze', 'SUNDAY · OUR READ');
     sb = null; }
   else if (sg.id === 'end') endPage(g, t);
   return { mode, sb, clock };
@@ -749,6 +763,6 @@ window.renderAt = t => {
   window.CUES = CUES;
   window.FREEZES = []; for (const sp of [HOOK, G1, G2a, G61, PAY]) for (let i = 1; i < sp.map.length; i++) if (sp.map[i][1] === sp.map[i - 1][1]) FREEZES.push([sp.map[i - 1][0], sp.map[i][0]]);
 })();
-window.ready = Promise.all(['500 20px Quicksand', '600 20px Quicksand', '700 20px Quicksand', '600 20px Barlow', 'italic 800 20px Barlow', '500 20px Plex'].map(f => document.fonts.load(f)));
+window.ready = Promise.all([loadImg('eze', '../art/eze-character-cutout.png'), loadImg('logo', '../../../brand/gunners-fuse-logo-ai-alpha.png'), loadImg('emblem', '../../../brand/gunners-fuse-emblem.png'), ...['500 20px Quicksand', '600 20px Quicksand', '700 20px Quicksand', '600 20px Barlow', 'italic 800 20px Barlow', '500 20px Plex'].map(f => document.fonts.load(f))]);
 if (!location.search.includes('render')) window.ready.then(() => { const t0 = performance.now(); const loop = () => { renderAt(((performance.now() - t0) / 1000) % TL.duration); requestAnimationFrame(loop); }; loop(); });
 </script></body></html>
