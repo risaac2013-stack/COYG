@@ -2,3 +2,4 @@ node_modules/
 videos/*/render/out/*
 !videos/*/render/out/*.mp4
 videos/*/render/out/silent.mp4
+videos/*/audio/music-bed.wav
