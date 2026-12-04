@@ -3,57 +3,68 @@
 Our own identity. Reference channels are inspiration only: we don't use
 their palette, board style, player art or layout as-is.
 
-> Brand name, logo and final colours are **TBD with the user**. The values
-> below are the working proposal.
+## Brand: The Gunners Fuse — *the spark before the shot*
+
+- **Name**: The Gunners Fuse (English, always written in full). "Fuse" is set in red.
+- **Tagline**: "The spark before the shot."
+- **Mark**: our own line-art field cannon, barrel up to the right, with a braided
+  fuse curling out of the breech and lit at the tip (red core, gold rays).
+  Drawn in code by `brand/brand.js` (`GF.mark`, `GF.lockup`) — never redraw it
+  by hand, and **never use or imitate a club crest** (the Arsenal cannon is a
+  registered trademark; ours must stay visibly different).
+- **Signature device**: a fuse burning along the bottom edge as the progress bar
+  (`GF.fuseBar`). The spark is the playhead.
+- **Corner bug**: show name on a yellow block with the cannon, mode line under it
+  (LIVE red · ANALYSIS yellow · REPLAY cyan · BOARD chalk).
+- **End card**: question to the viewer, the goal-tally balls, then the lockup with tagline.
+- **Assets**: `brand/gunners-fuse-logo.png`, `-stacked.png`, `-avatar.png`, `-banner.png`
+  (regenerate with `node brand/assets.mjs`).
+
+## House style: "Gunners Fuse Board"
+
+Our version of the Sports Telestrator grammar (lemo-opuscar library), **without
+match footage**: the "broadcast picture" is a drawn pitch seen through a 3D
+camera, with illustrated players. Full spec: `brand/style-gunners-fuse-board/STYLE.md`.
+In short: watch it, then take it apart — play at 1×, freeze (white flash, punch-in,
+desaturate, spotlight), draw ring → line/area → one label, play on; the score bar
+flips on the goal frame; segments are joined only by the yellow wipe; the top-down
+board is reached once per video by flattening the picture.
 
 ## Type
 
-- **Quicksand** for everything (Google Font, OFL licence). Weights: 700 for
-  titles and callouts, 600 for labels, 500 for captions.
-- Titles in sentence case, not ALL CAPS — Quicksand's rounded shapes look
-  calm and confident that way, and it separates us from the shouty look.
-- Numbers big and tabular (`font-variant-numeric: tabular-nums`).
+- **Quicksand** for labels, titles, subtitles (700 titles/labels, 600 subtitles).
+- **Barlow Condensed** 800 italic for packaging numbers (score, minutes, big data),
+  600 spaced caps for small label lines.
+- **IBM Plex Mono** 500 for the clock in the top-left.
+- No handwriting fonts. Subtitles: one line, never wrapped — long lines are split in time.
 
-## Palette (proposal: "chalk and ink")
+## Colour roles (fixed)
 
-| Role | Colour | Use |
-| --- | --- | --- |
-| Ink (background) | `#14161B` | Board surround, title cards |
-| Slate pitch | `#1E242C` with lines `#E9E4D8` at 35% | The board |
-| Chalk | `#E9E4D8` | Text, lines, neutral players |
-| Signal red | `#EF4135` | Our focus team / key highlight |
-| Warm gold | `#F2B33D` | Second highlight: space, lanes, triangles |
-| Cool grey | `#7D8794` | Opponents, de-emphasised elements |
+| Role | Colour |
+| --- | --- |
+| Arsenal player we follow, the ball, main marker lines | `#FFD400` fluorescent yellow |
+| Opponents (rings, block arrows) | `#3FD8FF` cyan |
+| Space nobody covers | `#FF3B30` red patch, fill 0.36 + dashed edge |
+| Pitch lines, neutral text | `#F4F1E8` chalk |
+| Board pages | `#0C1411` with a faint 60 px grid |
+| Brand red ("Fuse", spark core) | `#EF4135` |
 
-One highlight colour per idea. Red = the team we're analysing; gold = the
-space or connection we want the viewer to look at.
+Kits stay recognisable (Arsenal red body / white sleeves, Spurs white / navy) but the
+**annotation** colours above carry the meaning.
 
-## The board
+## Players
 
-- Top-down pitch, subtle mowing stripes, rounded corners on the frame.
-- Players are **tokens**: filled circle + shirt number; name label appears
-  only when the player is mentioned.
-- Movement: solid arrow = player run, dashed = pass, dotted = ball path
-  previewed.
-- Space: soft gold fill with rounded corners; lanes as gold bands.
-- Connections: thin chalk lines forming triangles, drawn on in sequence.
-- Distances: small pill labels ("6 m") only when the data supports it.
-- Focus: dim everything else to 40% and ring the subject, rather than adding
-  more arrows.
+Illustrated 2D players drawn in code (`drawPlayer` in each video's `scene.html`):
+skin tone, hair style, beard, kit, number and name on the back. Side view on the
+broadcast camera, back/front view on reverse angles and on board pages. Players are
+drawn ~2× life size so they read at broadcast distance. For close-up portrait cards,
+use illustrations made from **reference photos we have the right to use** (user's own,
+or CC BY / CC0 with attribution) — never press/agency photos.
 
-## Player visuals
+## Goals
 
-Our own, never copied photos. Options (user to choose):
-
-1. **Player card** — token-style portrait frame with kit colours, number,
-   name, position and one stat. No face. Zero rights risk.
-2. **Illustrated portrait** — a stylised drawing made for us (commissioned,
-   or generated in our own style and checked). Real players' likenesses in
-   commentary are common, but keep it clearly illustrative, never
-   photoreal, and never imply endorsement.
-
-Cards/portraits enter from the side with a short pop and sit beside the
-board, never over the action.
+Goals are counted with **small footballs** (tally icons, `football()`): solid for a
+scored goal, dashed with "?" for the one we're predicting.
 
 ## Data graphics
 
@@ -65,11 +76,13 @@ writing" line in small chalk text.
 
 | Transition | When |
 | --- | --- |
-| **Circle wipe** from the focus player | Into a new part / zooming in on one player |
-| **Pop-up** (scale 0.9→1 with soft overshoot, 250 ms) | Callouts, player cards, stat pills |
-| **Speed push** (fast horizontal slide + slight motion blur, 300 ms) | Next sequence on the same board |
-| **Draw-on** | Arrows, lines, triangles |
-| Hard cut | Anything that should feel immediate |
+| **Yellow wipe** (slanted band, dark edges, 0.34 s) | Between segments — the only segment transition |
+| **Freeze** (white flash 0.1 s, punch 1.035→1, desaturate, spotlight) | Every analysis moment |
+| **Pop-up** (scale with one overshoot, 300 ms) | Balls, pills, numbers |
+| **Draw-on** | Marker lines, rings (clockwise), red circles |
+| **Rewind** (◀◀, tracking bars) | Once, in the hook |
+| **Flatten** (picture → top-down board) | Once per video, the summary |
+| Hard cut | Angle changes inside a segment |
 
 Rules: at most one transition type per cut; ease-out, never bouncy beyond
 one overshoot; nothing slower than 500 ms except the part-title circle wipe.

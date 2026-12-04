@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Quicksand; font-weight: 500; src: url(node_modules/@fontsource/quicksand/files/quicksand-latin-500-normal.woff2); }
+  @font-face { font-family: Quicksand; font-weight: 600; src: url(node_modules/@fontsource/quicksand/files/quicksand-latin-600-normal.woff2); }
+  @font-face { font-family: Quicksand; font-weight: 700; src: url(node_modules/@fontsource/quicksand/files/quicksand-latin-700-normal.woff2); }
+  html, body { margin: 0; background: #14161B; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script src="timeline.js"></script>
+<script src="../../../brand/brand.js"></script>
+<script>
+// ---------- brand ----------
+const C = {
+  ink: '#14161B', slate: '#1E242C', slate2: '#242B34', chalk: '#E9E4D8',
+  red: '#EF4135', gold: '#F2B33D', grey: '#7D8794', dim: 'rgba(233,228,216,0.35)'
+};
+const W = 1080, H = 1920;
+const cv = document.getElementById('c');
+const g = cv.getContext('2d');
+
+// ---------- easing / timing ----------
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const p = (t, s, d = 0.35) => clamp((t - s) / d);
+const eOut = x => 1 - Math.pow(1 - x, 3);
+const eInOut = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const eBack = x => { const c1 = 1.2, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const lerp = (a, b, x) => a + (b - a) * x;
+const B = TL.beats; // beat start times (absolute seconds)
+const at = (beat, rel) => B[beat] + rel; // cue helper
+
+// ---------- primitives ----------
+function font(w, s) { g.font = `${w} ${s}px Quicksand`; }
+function text(str, x, y, { w = 600, s = 40, c = C.chalk, a = 1, align = 'left', base = 'alphabetic', ls = 0 } = {}) {
+  g.save(); g.globalAlpha *= a; font(w, s); g.fillStyle = c; g.textAlign = align; g.textBaseline = base;
+  if (ls) g.letterSpacing = ls + 'px';
+  g.fillText(str, x, y); g.restore();
+}
+function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+function pop(t, s, fn, { d = 0.3, cx = 0, cy = 0 } = {}) {
+  const k = p(t, s, d); if (k <= 0) return;
+  g.save(); g.globalAlpha *= clamp(k * 2);
+  const sc = lerp(0.9, 1, eBack(k));
+  g.translate(cx, cy); g.scale(sc, sc); g.translate(-cx, -cy);
+  fn(k); g.restore();
+}
+function pill(str, x, y, { bg = C.gold, fg = C.ink, s = 34, w = 700, padX = 26, h = 64, align = 'left' } = {}) {
+  font(w, s); const tw = g.measureText(str).width; const bw = tw + padX * 2;
+  const bx = align === 'center' ? x - bw / 2 : x;
+  g.fillStyle = bg; rr(bx, y, bw, h, h / 2); g.fill();
+  text(str, bx + padX, y + h / 2 + 1, { w, s, c: fg, base: 'middle' });
+  return bw;
+}
+function ball(x, y, r, { a = 1, c = C.chalk, outline = false } = {}) {
+  g.save(); g.globalAlpha *= a;
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
+  if (outline) { g.setLineDash([8, 7]); g.strokeStyle = c; g.lineWidth = 4; g.stroke(); g.setLineDash([]); }
+  else {
+    g.fillStyle = c; g.fill();
+    g.fillStyle = C.ink; g.beginPath();
+    for (let i = 0; i < 5; i++) { const an = -Math.PI / 2 + i * 2 * Math.PI / 5; g.lineTo(x + Math.cos(an) * r * .38, y + Math.sin(an) * r * .38); }
+    g.closePath(); g.fill();
+  }
+  g.restore();
+}
+function token(x, y, { c = C.red, label = '', num = '', a = 1, r = 30, ring = 0, labelA = 1 } = {}) {
+  g.save(); g.globalAlpha *= a;
+  if (ring > 0) { g.beginPath(); g.arc(x, y, r + 14 + ring * 10, 0, Math.PI * 2); g.strokeStyle = C.gold; g.globalAlpha *= (1 - ring * .6); g.lineWidth = 5; g.stroke(); g.globalAlpha = a; }
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = c; g.fill();
+  if (num) text(num, x, y + 2, { w: 700, s: 26, c: c === C.red ? '#fff' : C.ink, align: 'center', base: 'middle' });
+  if (label && labelA > 0) text(label, x, y + r + 34, { w: 700, s: 26, c: C.chalk, align: 'center', a: labelA, ls: 1.5 });
+  g.restore();
+}
+function arrow(x1, y1, x2, y2, k, { c = C.gold, dash = false, w = 7, head = true } = {}) {
+  if (k <= 0) return;
+  const x = lerp(x1, x2, k), y = lerp(y1, y2, k);
+  g.save(); g.strokeStyle = c; g.fillStyle = c; g.lineWidth = w; g.lineCap = 'round';
+  if (dash) g.setLineDash([18, 16]);
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x, y); g.stroke(); g.setLineDash([]);
+  if (head && k > .15) {
+    const an = Math.atan2(y2 - y1, x2 - x1), L = 26;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x - L * Math.cos(an - .45), y - L * Math.sin(an - .45));
+    g.lineTo(x - L * Math.cos(an + .45), y - L * Math.sin(an + .45)); g.closePath(); g.fill();
+  }
+  g.restore();
+}
+function shirt(cx, cy, s, num) { // generic home shirt: red body, white sleeves (no crest, no sponsor)
+  g.save(); g.translate(cx, cy); g.scale(s, s);
+  g.fillStyle = '#F4F1EA'; // sleeves
+  g.beginPath(); g.moveTo(-60, -90); g.lineTo(-130, -55); g.lineTo(-105, 5); g.lineTo(-62, -12); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(60, -90); g.lineTo(130, -55); g.lineTo(105, 5); g.lineTo(62, -12); g.closePath(); g.fill();
+  g.fillStyle = C.red;
+  g.beginPath(); g.moveTo(-60, -92); g.quadraticCurveTo(0, -60, 60, -92); g.lineTo(64, 110); g.quadraticCurveTo(0, 120, -64, 110); g.closePath(); g.fill();
+  g.strokeStyle = '#F4F1EA'; g.lineWidth = 6; g.beginPath(); g.moveTo(-26, -78); g.quadraticCurveTo(0, -58, 26, -78); g.stroke();
+  text(num, 0, 22, { w: 700, s: 96, c: '#F4F1EA', align: 'center', base: 'middle' });
+  g.restore();
+}
+function ezeCard(x, y, w, h, { sub = 'Arsenal · No. 10' } = {}) {
+  g.save();
+  const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, '#2A2F38'); gr.addColorStop(1, '#1A1D23');
+  g.fillStyle = gr; rr(x, y, w, h, 36); g.fill();
+  g.strokeStyle = C.red; g.lineWidth = 4; rr(x, y, w, h, 36); g.stroke();
+  g.save(); rr(x, y, w, h, 36); g.clip(); shirt(x + 150, y + h / 2 + 20, 1.05, '10'); g.restore();
+  text('Eberechi Eze', x + 300, y + h / 2 - 8, { w: 700, s: 62 });
+  text(sub, x + 302, y + h / 2 + 50, { w: 600, s: 34, c: C.grey });
+  g.restore();
+}
+
+// ---------- pitch (vertical half, attacking up) ----------
+const P = { x: 90, y: 330, w: 900, h: 1080 };
+const px = fx => P.x + fx * P.w, py = fy => P.y + fy * P.h;
+function pitch(a = 1) {
+  g.save(); g.globalAlpha *= a;
+  g.fillStyle = C.slate; rr(P.x, P.y, P.w, P.h, 40); g.fill();
+  g.save(); rr(P.x, P.y, P.w, P.h, 40); g.clip();
+  for (let i = 0; i < 8; i += 2) { g.fillStyle = C.slate2; g.fillRect(P.x, P.y + i * P.h / 8, P.w, P.h / 8); }
+  g.restore();
+  g.strokeStyle = 'rgba(233,228,216,0.33)'; g.lineWidth = 4;
+  rr(P.x + 30, P.y + 30, P.w - 60, P.h - 60, 6); g.stroke();
+  g.strokeRect(px(.2), P.y + 30, P.w * .6, 260);  // box
+  g.strokeRect(px(.36), P.y + 30, P.w * .28, 90); // six-yard
+  g.beginPath(); g.arc(px(.5), P.y + 290, 90, 0.2 * Math.PI, 0.8 * Math.PI); g.stroke(); // D
+  g.beginPath(); g.arc(px(.5), P.y + P.h - 30, 130, Math.PI, 2 * Math.PI); g.stroke(); // centre circle half
+  g.fillStyle = 'rgba(233,228,216,0.6)'; g.fillRect(px(.44), P.y + 18, P.w * .12, 12); // goal
+  g.restore();
+}
+const GOAL = { x: px(.5), y: P.y + 36 };
+
+// ---------- scenes ----------
+function sceneHook(t) {
+  pop(t, at(0, 0.0), () => {
+    text('5', W / 2, 860, { w: 700, s: 520, c: C.red, align: 'center' });
+    text('goals', W / 2, 960, { w: 600, s: 64, align: 'center' });
+  }, { cx: W / 2, cy: 700 });
+  pop(t, at(0, 1.32), () => pill('Arsenal 4–1 Spurs · Nov 2025', W / 2, 1090, { bg: C.chalk, align: 'center' }), { cx: W / 2, cy: 1120 });
+  pop(t, at(0, 1.55), () => pill('Spurs 1–4 Arsenal · Feb 2026', W / 2, 1180, { bg: C.chalk, align: 'center' }), { cx: W / 2, cy: 1210 });
+  pop(t, at(0, 2.45), () => {
+    font(700, 34); const label = 'Spurs v Arsenal · Sun 6 Dec'; const tw = g.measureText(label).width + 52;
+    g.save(); g.setLineDash([10, 8]); g.strokeStyle = C.gold; g.lineWidth = 4; rr(W / 2 - tw / 2, 1270, tw, 64, 32); g.stroke(); g.restore();
+    text(label, W / 2, 1303, { w: 700, s: 34, c: C.gold, align: 'center', base: 'middle' });
+  }, { cx: W / 2, cy: 1300 });
+  const q = p(t, at(0, 3.67), .4);
+  if (q > 0) { const pulse = 1 + .08 * Math.sin((t - at(0, 3.67)) * 9) * (1 - q); text('?', W / 2, 1520, { w: 700, s: 160 * pulse, c: C.gold, align: 'center', a: eOut(q) }); }
+}
+
+function matchCard(t, s, y, date, score, balls, ballCues) {
+  pop(t, s, () => {
+    g.fillStyle = C.slate; rr(90, y, 900, 230, 30); g.fill();
+    text(date, 130, y + 62, { w: 600, s: 30, c: C.grey });
+    text(score, 130, y + 140, { w: 700, s: 58 });
+    for (let i = 0; i < balls; i++) {
+      const k = p(t, ballCues[i], .25);
+      if (k > 0) { g.save(); const bx = 160 + i * 74, by = y + 190; g.translate(bx, by); g.scale(eBack(k), eBack(k)); ball(0, 0, 26); g.restore(); }
+    }
+  }, { cx: 540, cy: y + 115 });
+}
+function sceneRecord(t) {
+  pop(t, at(1, 0) - .1, () => ezeCard(90, 210, 900, 300), { cx: 540, cy: 360 });
+  matchCard(t, at(1, 0.15), 560, '23 Nov 2025 · Emirates', 'Arsenal 4–1 Tottenham', 3, [at(1, 2.2), at(1, 2.45), at(1, 2.7)]);
+  pop(t, at(1, 4.09), () => pill('First Arsenal hat-trick v Spurs since 1978', 380, 755, { s: 28, h: 56 }), { cx: 700, cy: 780 });
+  matchCard(t, at(1, 7.9), 860, '22 Feb 2026 · Tottenham Hotspur Stadium', 'Tottenham 1–4 Arsenal', 2, [at(1, 10.9), at(1, 11.2)]);
+  pop(t, at(1, 12.47), () => {
+    const n = Math.round(lerp(0, 5, eOut(p(t, at(1, 12.47), .8))));
+    text(String(n), 140, 1440, { w: 700, s: 300, c: C.red });
+    text('goals v Spurs', 360, 1290, { w: 700, s: 52 });
+    text('in one season', 360, 1352, { w: 700, s: 52 });
+    text('An Arsenal first', 360, 1420, { w: 600, s: 36, c: C.gold });
+  }, { cx: 400, cy: 1300 });
+}
+
+function chipRow(t, s, y, hi = -1, hiK = 0) {
+  const mins = ["41'", "46'", "76'", "32'", "61'"];
+  for (let i = 0; i < 5; i++) {
+    pop(t, s + i * .08, () => {
+      const x = 105 + i * 178; const on = hi >= 0 && TL.notSet.includes(i);
+      g.fillStyle = on ? (hiK > 0 ? C.gold : C.slate2) : C.slate2;
+      if (hi >= 0 && !on) g.globalAlpha *= lerp(1, .4, hiK);
+      rr(x, y, 160, 70, 35); g.fill();
+      text(mins[i], x + 80, y + 37, { w: 700, s: 34, c: on && hiK > 0 ? C.ink : C.chalk, align: 'center', base: 'middle' });
+    }, { cx: 185 + i * 178, cy: y + 35 });
+  }
+  text('Nov 2025', 105, y - 18, { w: 600, s: 24, c: C.grey, a: p(t, s, .3) });
+  text('Feb 2026', 105 + 3 * 178, y - 18, { w: 600, s: 24, c: C.grey, a: p(t, s, .3) });
+}
+
+function sceneGoals(t) {
+  const b = 2;
+  pitch(1);
+  text('Schematic — not exact positions', P.x + 10, P.y + P.h + 44, { w: 500, s: 24, c: C.grey });
+  // intro: when he scores
+  const introEnd = at(b, 6.4);
+  if (t < introEnd + .3) {
+    const fa = 1 - p(t, introEnd, .3);
+    g.save(); g.globalAlpha *= fa;
+    g.fillStyle = 'rgba(20,22,27,0.55)'; rr(P.x, P.y, P.w, P.h, 40); g.fill();
+    chipRow(t, at(b, 0.1), 760, at(b, 4.7) <= t ? 1 : -1, eOut(p(t, at(b, 4.7), .4)));
+    if (t > at(b, 4.7)) { text('When?', W / 2, 1020, { w: 700, s: 120, c: C.gold, align: 'center', a: eOut(p(t, at(b, 4.7), .4)) }); }
+    g.restore();
+  }
+  // ---- goal 1 (41', Nov): half-clearance -> Rice first time -> Eze between Palhinha & Bentancur
+  const s1 = at(b, 6.54), e1 = at(b, 14.6);
+  if (t > s1 - .1 && t < e1 + .3) {
+    g.save(); g.globalAlpha *= p(t, s1 - .1, .3) * (1 - p(t, e1, .3));
+    pill("Goal 1 · 41' · Nov 2025", P.x + 40, P.y + P.h - 110, { bg: C.chalk, s: 28, h: 54 });
+    const pal = [px(.40), py(.52)], ben = [px(.62), py(.50)], vdv = [px(.48), py(.26)];
+    token(px(.25), py(.30), { c: C.grey, a: .7 }); token(px(.72), py(.28), { c: C.grey, a: .7 }); token(px(.80), py(.55), { c: C.grey, a: .7 });
+    const nm = p(t, at(b, 12.6), .4);
+    token(...pal, { c: C.grey, label: 'PALHINHA', labelA: nm }); token(...ben, { c: C.grey, label: 'BENTANCUR', labelA: nm });
+    token(...vdv, { c: C.grey, label: 'VAN DE VEN', labelA: p(t, at(b, 13.6), .3) });
+    const rice = [px(.55), py(.78)];
+    // half-clearance: ball from box edge to Rice
+    const kc = eInOut(p(t, at(b, 7.51), .9));
+    let bxy = [lerp(px(.5), rice[0], kc), lerp(py(.25), rice[1], kc)];
+    arrow(px(.5), py(.25), rice[0], rice[1], kc, { c: C.dim, dash: true, w: 5, head: false });
+    token(...rice, { label: 'RICE', num: '41' });
+    // Rice first-time pass to Eze
+    const eze0 = [px(.32), py(.70)];
+    const kp = eInOut(p(t, at(b, 8.9), .6));
+    arrow(rice[0], rice[1], eze0[0], eze0[1] - 10, kp, { dash: true });
+    if (kp > 0) bxy = [lerp(rice[0], eze0[0], kp), lerp(rice[1], eze0[1], kp)];
+    // gap between Palhinha and Bentancur
+    const kg = eOut(p(t, at(b, 11.2), .4));
+    if (kg > 0) { g.save(); g.globalAlpha *= .28 * kg; g.fillStyle = C.gold; rr(pal[0] + 40, pal[1] - 70, ben[0] - pal[0] - 80, 140, 30); g.fill(); g.restore(); }
+    // Eze carry through the gap then shot
+    const kr = eInOut(p(t, at(b, 10.6), 2.2));
+    const ezeEnd = [px(.50), py(.33)];
+    const ezePos = kr < .5 ? [lerp(eze0[0], px(.51), kr * 2), lerp(eze0[1], py(.51), kr * 2)] : [lerp(px(.51), ezeEnd[0], (kr - .5) * 2), lerp(py(.51), ezeEnd[1], (kr - .5) * 2)];
+    if (kr > 0) { arrow(eze0[0], eze0[1], px(.51), py(.51), clamp(kr * 2), { c: C.red, head: kr < .5 }); if (kr > .5) arrow(px(.51), py(.51), ezeEnd[0], ezeEnd[1], (kr - .5) * 2, { c: C.red }); bxy = ezePos; }
+    const ks = eOut(p(t, at(b, 13.4), .45));
+    if (ks > 0) { arrow(ezeEnd[0], ezeEnd[1], px(.47), py(.29), clamp(ks * 3), { c: C.chalk, w: 5, head: false }); if (ks > .33) arrow(px(.47), py(.29), GOAL.x - 40, GOAL.y + 6, (ks - .33) / .67, { c: C.chalk, w: 5 }); bxy = ks < .33 ? [lerp(ezeEnd[0], px(.47), ks * 3), lerp(ezeEnd[1], py(.29), ks * 3)] : [lerp(px(.47), GOAL.x - 40, (ks - .33) / .67), lerp(py(.29), GOAL.y + 6, (ks - .33) / .67)]; }
+    token(...ezePos, { label: 'EZE', num: '10', ring: kp > 0 && kr === 0 ? .4 : 0 });
+    ball(bxy[0] + 22, bxy[1] - 22, 13);
+    g.restore();
+  }
+  // ---- goal 2 (46', Nov): 35 s after half-time, Spurs not settled, Timber pass
+  const s2 = at(b, 14.94), e2 = at(b, 19.4);
+  if (t > s2 - .1 && t < e2 + .3) {
+    g.save(); g.globalAlpha *= p(t, s2 - .1, .3) * (1 - p(t, e2, .3));
+    pill("Goal 2 · 46' · Nov 2025", P.x + 40, P.y + P.h - 110, { bg: C.chalk, s: 28, h: 54 });
+    pop(t, at(b, 15.6), () => pill('35 s after half-time', px(.68), P.y + 60, { s: 30, h: 58, align: 'center', bg: C.gold }), { cx: 700, cy: P.y + 90 });
+    // spurs drifting into shape, still not set
+    const settle = eOut(p(t, s2, 4.2));
+    const home = [[.28, .30], [.45, .27], [.62, .28], [.78, .33], [.38, .48], [.62, .50]];
+    const off = [[-.10, .14], [.06, .18], [-.04, .2], [.08, .16], [-.12, .1], [.1, .12]];
+    home.forEach((h, i) => token(px(h[0] + off[i][0] * (1 - settle)), py(h[1] + off[i][1] * (1 - settle)), { c: C.grey, a: .8 }));
+    const timber = [px(.82), py(.62)], eze = [px(.42), py(.36)];
+    token(...timber, { label: 'TIMBER', num: '12' });
+    const kp = eInOut(p(t, at(b, 16.0), .7));
+    arrow(timber[0], timber[1], eze[0] + 30, eze[1] + 20, kp, { dash: true });
+    token(...eze, { label: 'EZE', num: '10' });
+    const ks = eOut(p(t, at(b, 17.0), .4));
+    arrow(eze[0], eze[1], GOAL.x + 55, GOAL.y + 8, ks, { c: C.chalk, w: 5 });
+    if (t > at(b, 17.95)) text("Spurs haven't settled", W / 2, P.y + P.h - 170, { w: 700, s: 44, c: C.gold, align: 'center', a: eOut(p(t, at(b, 17.95), .3)) });
+    g.restore();
+  }
+  // ---- goal 5 (61', Feb): Eze wins it back, Saka shot saved, Eze follows in
+  const s3 = at(b, 19.66);
+  if (t > s3 - .1) {
+    g.save(); g.globalAlpha *= p(t, s3 - .1, .3);
+    pill("Goal 5 · 61' · Feb 2026", P.x + 40, P.y + P.h - 110, { bg: C.chalk, s: 28, h: 54 });
+    token(px(.30), py(.30), { c: C.grey, a: .7 }); token(px(.50), py(.27), { c: C.grey, a: .7 }); token(px(.70), py(.31), { c: C.grey, a: .7 });
+    const gk = [GOAL.x + 20, GOAL.y + 70];
+    token(...gk, { c: C.grey, label: 'GK', labelA: 0 });
+    const opp = [px(.46), py(.58)];
+    token(...opp, { c: C.grey, a: .8 });
+    const ezeA = [px(.40), py(.60)], saka = [px(.74), py(.42)];
+    const kw = p(t, at(b, 20.3), .4);
+    const kpass = eInOut(p(t, at(b, 21.0), .6));
+    arrow(ezeA[0], ezeA[1], saka[0], saka[1], kpass, { dash: true });
+    token(...saka, { label: 'SAKA', num: '7' });
+    const kshot = eOut(p(t, at(b, 22.41), .35));
+    arrow(saka[0], saka[1], gk[0] + 10, gk[1] + 20, kshot, { c: C.chalk, w: 5 });
+    const ksave = p(t, at(b, 22.9), .2);
+    if (ksave > 0) { g.save(); g.globalAlpha *= (1 - ksave) * .9; g.beginPath(); g.arc(gk[0], gk[1], 40 + ksave * 40, 0, Math.PI * 2); g.strokeStyle = C.chalk; g.lineWidth = 5; g.stroke(); g.restore(); }
+    const reb = [px(.43), py(.22)];
+    const krb = eOut(p(t, at(b, 23.1), .5));
+    if (krb > 0) arrow(gk[0], gk[1] + 20, reb[0], reb[1] + 20, krb, { c: C.dim, w: 5, head: false });
+    const krun = eInOut(p(t, at(b, 24.08), .9));
+    const ezeB = [lerp(ezeA[0], reb[0], krun), lerp(ezeA[1], reb[1] + 40, krun)];
+    if (krun > 0) arrow(ezeA[0], ezeA[1], reb[0], reb[1] + 40, krun, { c: C.red });
+    token(...ezeB, { label: 'EZE', num: '10', ring: kw > 0 && kw < 1 ? kw : 0 });
+    const kfin = eOut(p(t, at(b, 25.5), .3));
+    if (kfin > 0) { arrow(reb[0], reb[1] + 40, GOAL.x - 30, GOAL.y + 6, kfin, { c: C.chalk, w: 5 }); }
+    if (kfin > 0) pop(t, at(b, 25.57), () => text('EZE', W / 2, P.y + P.h * .62, { w: 700, s: 150, c: C.red, align: 'center' }), { cx: W / 2, cy: P.y + P.h * .58 });
+    if (t < at(b, 20.4)) text('Wins it back', ezeA[0], ezeA[1] + 110, { w: 700, s: 36, c: C.gold, align: 'center', a: p(t, at(b, 19.8), .3) });
+    g.restore();
+  }
+}
+
+function sceneRead(t) {
+  const b = 3;
+  text('All five goals', 105, 420, { w: 700, s: 56, a: p(t, at(b, 0) - .1, .3) });
+  chipRow(t, at(b, 0), 520, 1, eOut(p(t, at(b, 0.9), .4)));
+  const labels = ['Loose ball', 'Just after the restart', '', '', 'Turnover'];
+  const ys = [640, 700, 0, 0, 760];
+  [0, 1, 4].forEach((i, j) => pop(t, at(b, 3.69) + j * .45, () => {
+    text('→ ' + labels[i], 105, ys[i] + 60, { w: 600, s: 40, c: C.chalk });
+    text(["41'", "46'", '', '', "61'"][i], 975, ys[i] + 60, { w: 700, s: 40, c: C.gold, align: 'right' });
+  }, { cx: 300, cy: ys[i] + 50 }));
+  pop(t, at(b, 0.9), () => {
+    text('3/5', 105, 1150, { w: 700, s: 230, c: C.red });
+    text('Spurs not set', 520, 1080, { w: 700, s: 52 });
+  }, { cx: 300, cy: 1080 });
+  pop(t, at(b, 6.61), () => pill('MY READ', 105, 1260, { bg: C.gold }), { cx: 200, cy: 1290 });
+  // half a second: ring filling
+  const k = p(t, at(b, 8.26), .9);
+  if (k > 0) {
+    const cx = 760, cy = 1320;
+    g.save(); g.globalAlpha *= clamp(k * 3);
+    g.beginPath(); g.arc(cx, cy, 120, 0, Math.PI * 2); g.strokeStyle = C.slate2; g.lineWidth = 18; g.stroke();
+    g.beginPath(); g.arc(cx, cy, 120, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * eOut(k)); g.strokeStyle = C.gold; g.stroke();
+    text('0.5 s', cx, cy + 4, { w: 700, s: 60, align: 'center', base: 'middle' });
+    g.restore();
+    text('Nobody on him', 105, 1400, { w: 600, s: 44, a: eOut(k) });
+  }
+}
+
+function sceneSunday(t) {
+  const b = 4;
+  pop(t, at(b, 0) - .1, () => {
+    text('Sunday', 105, 380, { w: 700, s: 110 });
+    text('Tottenham v Arsenal · 6 Dec', 108, 450, { w: 600, s: 40, c: C.grey });
+  }, { cx: 300, cy: 380 });
+  [['SAKA', '7', 210], ['ZUBIMENDI', '36', 420]].forEach(([n, num, x], i) => pop(t, at(b, 1.99) + i * .55, (k) => {
+    token(x, 640, { c: C.grey, num, label: n, r: 54 });
+    const ks = eOut(p(t, at(b, 2.2) + i * .55, .3));
+    g.save(); g.strokeStyle = C.red; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 60, 700); g.lineTo(x - 60 + 120 * ks, 580); g.stroke(); g.restore();
+  }, { cx: x, cy: 640 }));
+  pop(t, at(b, 2.6), () => pill('OUT', 600, 610, { bg: C.red, fg: '#fff' }), { cx: 650, cy: 640 });
+  pop(t, at(b, 4.52), () => {
+    g.fillStyle = C.slate; rr(90, 820, 900, 250, 30); g.fill();
+    text('De Zerbi’s Spurs', 130, 890, { w: 700, s: 48 });
+    text('5+ changes in each of their', 130, 960, { w: 600, s: 40, c: C.chalk });
+    text('last 3 league games', 130, 1015, { w: 600, s: 40, c: C.chalk });
+    text('Source: The Analyst', 130, 1052, { w: 500, s: 22, c: C.grey });
+  }, { cx: 540, cy: 945 });
+  pop(t, at(b, 8.71), () => ezeCard(90, 1130, 900, 260, { sub: 'Slower start to the season' }), { cx: 540, cy: 1260 });
+  pop(t, at(b, 11.33), () => pill("Scored at Brentford · Tue · 29'", 90, 1420, { bg: C.gold }), { cx: 400, cy: 1450 });
+}
+
+function sceneFinal(t) {
+  const b = 5;
+  const words = ['Jamais', 'deux', 'sans', 'trois'];
+  const wc = [1.55, 2.15, 2.6, 3.05];
+  const out = p(t, at(b, 5.9), .35);
+  if (out < 1) {
+    g.save(); g.globalAlpha *= 1 - out;
+    text('In France we say…', 105, 520, { w: 600, s: 44, c: C.grey, a: p(t, at(b, .4), .3) });
+    words.forEach((w, i) => pop(t, at(b, wc[i]), () => text(w, 105, 700 + i * 170, { w: 700, s: 160, c: i === 3 ? C.red : C.chalk }), { cx: 300, cy: 650 + i * 170 }));
+    pop(t, at(b, 4.08), () => text('Never two without three.', 108, 1430, { w: 600, s: 52, c: C.gold }), { cx: 400, cy: 1410 });
+    g.restore();
+  }
+  const s2 = at(b, 6.11);
+  if (t > s2 && t < at(b, 15.1)) {
+    g.save(); g.globalAlpha *= p(t, s2, .3) * (1 - p(t, at(b, 14.9), .3));
+    pill('MY READ', 105, 330, { bg: C.gold });
+    // mini board: Spurs press high, lose it in midfield, Arsenal go
+    const bx = 90, by = 450, bw = 900, bh = 560;
+    g.fillStyle = C.slate; rr(bx, by, bw, bh, 30); g.fill();
+    g.strokeStyle = 'rgba(233,228,216,0.3)'; g.lineWidth = 3; g.beginPath(); g.moveTo(bx, by + bh / 2); g.lineTo(bx + bw, by + bh / 2); g.stroke();
+    const kp = eOut(p(t, at(b, 7.12), .8));
+    [[.3, .62], [.5, .66], [.7, .62]].forEach(([fx, fy]) => { const x = bx + fx * bw, y0 = by + (fy - .2) * bh, y1 = by + fy * bh; arrow(x, y0, x, y1, kp, { c: C.grey, w: 6 }); token(x, lerp(y0, y1, kp), { c: C.grey, r: 26 }); });
+    const kt = p(t, at(b, 8.6), .4);
+    if (kt > 0) { token(bx + .5 * bw, by + .5 * bh, { num: '10', ring: kt, r: 30 }); text('Turnover', bx + .5 * bw + 60, by + .5 * bh - 40, { w: 700, s: 36, c: C.gold, a: kt }); }
+    const kg = eInOut(p(t, at(b, 10.0), .7));
+    arrow(bx + .5 * bw, by + .5 * bh - 40, bx + .5 * bw, by + 40, kg, { c: C.red, w: 8 });
+    // 5 balls + a sixth?
+    const kb = p(t, at(b, 11.02), .3);
+    if (kb > 0) { for (let i = 0; i < 5; i++) ball(150 + i * 92, 1120, 32, { a: kb }); pop(t, at(b, 11.3), () => ball(150 + 5 * 92, 1120, 32, { c: C.gold, outline: true }), { cx: 610, cy: 1120 }); text('?', 150 + 5 * 92, 1132, { w: 700, s: 40, c: C.gold, align: 'center', a: p(t, at(b, 11.4), .3) }); }
+    pop(t, at(b, 12.43), () => pill('Watch the seconds after every turnover', 90, 1210, { bg: C.chalk, s: 32 }), { cx: 540, cy: 1240 });
+    g.restore();
+  }
+  const s3 = at(b, 15.28);
+  if (t > s3 - .1) {
+    pop(t, s3, () => {
+      text('Does he score', W / 2, 760, { w: 700, s: 104, align: 'center' });
+      text('on Sunday?', W / 2, 880, { w: 700, s: 104, c: C.red, align: 'center' });
+    }, { cx: W / 2, cy: 800 });
+    pop(t, at(b, 16.77), () => {
+      g.fillStyle = C.gold; rr(W / 2 - 170, 980, 340, 110, 55); g.fill();
+      g.beginPath(); g.moveTo(W / 2 - 60, 1085); g.lineTo(W / 2 - 90, 1125); g.lineTo(W / 2 - 20, 1088); g.fill();
+      text('Tell me', W / 2, 1037, { w: 700, s: 48, c: C.ink, align: 'center', base: 'middle' });
+    }, { cx: W / 2, cy: 1035 });
+    pop(t, at(b, 17.6), () => {
+      text('Tottenham v Arsenal · Sun 6 Dec', W / 2, 1260, { w: 600, s: 38, c: C.grey, align: 'center' });
+      text('Stats at time of writing · 4 Dec 2026 · sources in description', W / 2, 1320, { w: 500, s: 24, c: C.grey, align: 'center' });
+    }, { cx: W / 2, cy: 1290 });
+    pop(t, at(b, 18.3), () => {
+      g.font = '700 64px Quicksand'; const lw = 64 * 1.35 * 1.08 + g.measureText(LM.name).width;
+      LM.lockup(g, W / 2 - lw / 2, 1530, 64, t, { tagline: true });
+    }, { cx: W / 2, cy: 1500 });
+  }
+}
+
+const SCENES = [
+  { from: 0, fn: sceneHook },
+  { from: TL.scene[1], fn: sceneRecord },
+  { from: TL.scene[2], fn: sceneGoals, wipe: 'circle', wipeAt: [W / 2 - 390, 380] },
+  { from: TL.scene[3], fn: sceneRead },
+  { from: TL.scene[4], fn: sceneSunday },
+  { from: TL.scene[5], fn: sceneFinal },
+];
+
+// ---------- chrome: background, header, captions ----------
+function background() {
+  g.fillStyle = C.ink; g.fillRect(0, 0, W, H);
+  const r = g.createRadialGradient(W / 2, 700, 100, W / 2, 900, 1300);
+  r.addColorStop(0, 'rgba(40,46,56,0.55)'); r.addColorStop(1, 'rgba(20,22,27,0)');
+  g.fillStyle = r; g.fillRect(0, 0, W, H);
+}
+function header(t) {
+  LM.lockup(g, 90, 146, 40, t);
+  text('North London derby', 990, 142, { w: 600, s: 30, c: C.grey, align: 'right' });
+}
+function captions(t) {
+  const seg = TL.captions.find(c => t >= c.s && t <= c.e + 0.25);
+  if (!seg) return;
+  const words = seg.text.split(' ');
+  const k = clamp((t - seg.s) / Math.max(.3, seg.e - seg.s));
+  const shown = Math.ceil(k * words.length + 0.001);
+  font(700, 52);
+  const lines = []; let line = [];
+  words.forEach(w => { const test = [...line, w].join(' '); if (g.measureText(test).width > 900 && line.length) { lines.push(line); line = [w]; } else line.push(w); });
+  lines.push(line);
+  const lh = 70, y0 = 1660 - (lines.length - 1) * lh / 2;
+  const fadeIn = p(t, seg.s - .05, .15);
+  let idx = 0;
+  lines.forEach((ln, li) => {
+    const full = ln.join(' '); let x = W / 2 - g.measureText(full).width / 2;
+    ln.forEach(w => {
+      const on = idx < shown; idx++;
+      text(w, x, y0 + li * lh, { w: 700, s: 52, c: on ? C.chalk : 'rgba(233,228,216,0.28)', a: fadeIn });
+      font(700, 52); x += g.measureText(w + ' ').width;
+    });
+  });
+}
+
+function frame(t) {
+  background();
+  header(t);
+  // which scene(s)
+  let i = SCENES.length - 1; while (i > 0 && t < SCENES[i].from) i--;
+  const cur = SCENES[i], prev = SCENES[i - 1];
+  const tr = cur.wipe === 'circle' ? .55 : .35;
+  const k = i > 0 ? p(t, cur.from, tr) : 1;
+  if (k < 1 && prev) {
+    if (cur.wipe === 'circle') {
+      prev.fn(t);
+      g.save(); const [cx, cy] = cur.wipeAt; g.beginPath(); g.arc(cx, cy, eInOut(k) * 2300, 0, Math.PI * 2); g.clip();
+      background(); header(t); cur.fn(t); g.restore();
+    } else { // speed push
+      const e = eInOut(k);
+      g.save(); g.translate(-W * e, 0); g.globalAlpha = 1 - e; prev.fn(t); g.restore();
+      g.save(); g.translate(W * (1 - e), 0); g.globalAlpha = e; cur.fn(t); g.restore();
+    }
+  } else cur.fn(t);
+  captions(t);
+  LM.fuseBar(g, 90, 990, 1850, t / TL.duration, t);
+  // end fade
+  const fo = p(t, TL.duration - .6, .6);
+  if (fo > 0) { g.fillStyle = `rgba(20,22,27,${fo})`; g.fillRect(0, 0, W, H); }
+}
+
+window.ready = document.fonts.load('700 40px Quicksand').then(() => Promise.all([document.fonts.load('600 40px Quicksand'), document.fonts.load('500 40px Quicksand')]));
+window.renderAt = t => frame(t);
+// preview mode: open the page without ?render to watch it play
+if (!location.search.includes('render')) window.ready.then(() => { const t0 = performance.now(); const loop = () => { frame(((performance.now() - t0) / 1000) % TL.duration); requestAnimationFrame(loop); }; loop(); });
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Mix voice beats (+ optional music bed) onto out/silent.mp4 -> out/eze-jamais-deux-sans-trois.mp4
-# Usage: ./mix.sh [path/to/music.mp3]
+# Usage: ./sfx.sh && ./mix.sh "$PWD/../audio/music-bed.wav"   (sfx from out/cues.json, written by render.mjs)
 set -euo pipefail
 cd "$(dirname "$0")"
 A=../audio; MUSIC="${1:-}"
@@ -13,9 +13,11 @@ done
 chain+="${labels}amix=inputs=6:normalize=0:duration=longest,atrim=0:96,asplit=2[vo][key];"
 if [[ -n "$MUSIC" ]]; then
   inputs+=(-i "$MUSIC")
-  chain+="[7:a]aresample=48000,atrim=0:96,volume=-23dB,afade=t=in:d=0.4,afade=t=out:st=94.6:d=1.4[mus];"
+  chain+="[7:a]aresample=48000,atrim=0:96,volume=-23dB,volume='if(between(t,0.9,4.55)+between(t,31.4,33.4)+between(t,34.4,36.4)+between(t,39.9,41.35)+between(t,45.75,47.9)+between(t,84.2,86.8),0.5,1)':eval=frame,afade=t=in:d=0.4,afade=t=out:st=94.6:d=1.4[mus];"
   chain+="[mus][key]sidechaincompress=threshold=0.03:ratio=6:attack=15:release=350[duck];"
-  chain+="[vo][duck]amix=inputs=2:normalize=0,loudnorm=I=-14:TP=-1:LRA=11[out]"
+  inputs+=(-i out/sfx.wav)
+  chain+="[8:a]aresample=48000,volume=-6dB[fx];"
+  chain+="[vo][duck][fx]amix=inputs=3:normalize=0,loudnorm=I=-14:TP=-1:LRA=11[out]"
 else
   chain+="[key]anullsink;[vo]loudnorm=I=-14:TP=-1:LRA=11[out]"
 fi

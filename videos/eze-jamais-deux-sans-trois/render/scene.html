@@ -1,469 +1,754 @@
 <!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
+<html><head><meta charset="utf-8">
+<!-- The Gunners Fuse · "Jamais deux sans trois" · 1920x1080
+     Style: "Gunners Fuse Board" — Sports Telestrator grammar (lemo-opuscar), footage-free:
+     the broadcast picture is a drawn pitch with illustrated players, seen through a 3D camera. -->
 <style>
-  @font-face { font-family: Quicksand; font-weight: 500; src: url(node_modules/@fontsource/quicksand/files/quicksand-latin-500-normal.woff2); }
-  @font-face { font-family: Quicksand; font-weight: 600; src: url(node_modules/@fontsource/quicksand/files/quicksand-latin-600-normal.woff2); }
-  @font-face { font-family: Quicksand; font-weight: 700; src: url(node_modules/@fontsource/quicksand/files/quicksand-latin-700-normal.woff2); }
-  html, body { margin: 0; background: #14161B; }
-  canvas { display: block; }
-</style>
-</head>
-<body>
-<canvas id="c" width="1080" height="1920"></canvas>
+@font-face{font-family:Quicksand;font-weight:500;src:url(node_modules/@fontsource/quicksand/files/quicksand-latin-500-normal.woff2)}
+@font-face{font-family:Quicksand;font-weight:600;src:url(node_modules/@fontsource/quicksand/files/quicksand-latin-600-normal.woff2)}
+@font-face{font-family:Quicksand;font-weight:700;src:url(node_modules/@fontsource/quicksand/files/quicksand-latin-700-normal.woff2)}
+@font-face{font-family:Barlow;font-weight:600;src:url(node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2)}
+@font-face{font-family:Barlow;font-weight:800;font-style:italic;src:url(node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-italic.woff2)}
+@font-face{font-family:Plex;font-weight:500;src:url(node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2)}
+html,body{margin:0;background:#000}canvas{display:block}
+</style></head><body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script src="../../../brand/brand.js"></script>
 <script src="timeline.js"></script>
 <script>
-// ---------- brand ----------
-const C = {
-  ink: '#14161B', slate: '#1E242C', slate2: '#242B34', chalk: '#E9E4D8',
-  red: '#EF4135', gold: '#F2B33D', grey: '#7D8794', dim: 'rgba(233,228,216,0.35)'
+const W = 1920, H = 1080;
+const cv = document.getElementById('c'), G = cv.getContext('2d');
+const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+const L1 = mk(), L2 = mk(), L3 = mk(); // pitch, players, spare scene for wipes
+const C = { y: '#FFD400', cy: '#3FD8FF', red: '#FF3B30', chalk: '#F4F1E8', board: '#0C1411', card: 'rgba(8,12,14,0.9)', grey: '#8A949E' };
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const ease = x => 1 - Math.pow(1 - clamp(x), 3);
+const eio = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const back = x => { x = clamp(x); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const lerp = (a, b, k) => a + (b - a) * k;
+const pw = (t, keys) => { if (t <= keys[0][0]) return keys[0][1]; for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) { const [a, va] = keys[i - 1], [b, vb] = keys[i]; return lerp(va, vb, (t - a) / (b - a)); } return keys[keys.length - 1][1]; };
+const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const CUES = []; const cue = (t, type) => CUES.push({ t: +t.toFixed(3), type });
+
+// ---------- 3D camera ----------
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = a => { const l = Math.hypot(...a); return a.map(v => v / l); };
+function mkCam(pos, tgt, F) { const f = norm(sub(tgt, pos)), r = norm(cross(f, [0, 0, 1])), u = cross(r, f); return { pos, f, r, u, F }; }
+// Main broadcast camera: high on the near side, Arsenal attacking to the right (+Y).
+const mainCam = (ty, tx = 30, F = 2700, back = 80, hgt = 27) => mkCam([tx + back, ty, hgt], [tx, ty, 0], F);
+let CAM = mainCam(80), FL = 0; // FL: 0 = broadcast picture, 1 = flattened top-down board
+const BX = 222, BY = 70, BS = 14.1; // board: 105 m x 68 m
+function P(X, Y, Z = 0) {
+  const d = sub([X, Y, Z], CAM.pos), z = dot(d, CAM.f);
+  const p = { x: W / 2 + CAM.F * dot(d, CAM.r) / z, y: H / 2 - CAM.F * dot(d, CAM.u) / z, s: CAM.F / z, z };
+  if (FL > 0) { const b = { x: BX + Y * BS, y: BY + X * BS - Z * BS, s: BS }; p.x = lerp(p.x, b.x, FL); p.y = lerp(p.y, b.y, FL); p.s = lerp(p.s, b.s, FL); }
+  return p;
+}
+const camZ = (X, Y, Z = 0) => dot(sub([X, Y, Z], CAM.pos), CAM.f);
+// polygon / polyline in world space with near-plane clipping (z > 1 m)
+function path3(g, pts, closed) {
+  const NZ = 1;
+  const cut = (a, b) => { const za = camZ(...a), zb = camZ(...b), k = (NZ - za) / (zb - za); return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2] || 0, b[2] || 0, k)]; };
+  let ps = pts.map(p => [p[0], p[1], p[2] || 0]);
+  if (FL === 0) {
+    if (closed) {
+      const out = [];
+      for (let i = 0; i < ps.length; i++) { const a = ps[i], b = ps[(i + 1) % ps.length], ia = camZ(...a) > NZ, ib = camZ(...b) > NZ; if (ia) out.push(a); if (ia !== ib) out.push(cut(a, b)); }
+      ps = out; if (ps.length < 3) return false;
+    } else {
+      g.beginPath(); let pen = false;
+      for (let i = 0; i < ps.length - 1; i++) {
+        let a = ps[i], b = ps[i + 1]; const ia = camZ(...a) > NZ, ib = camZ(...b) > NZ;
+        if (!ia && !ib) { pen = false; continue; }
+        if (!ia) a = cut(a, b); if (!ib) b = cut(a, b);
+        const pa = P(...a), pb = P(...b);
+        if (!pen) g.moveTo(pa.x, pa.y); g.lineTo(pb.x, pb.y); pen = ib;
+      }
+      return true;
+    }
+  }
+  g.beginPath(); ps.forEach((p, i) => { const q = P(...p); i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); }); if (closed) g.closePath(); return true;
+}
+const arcPts = (cx, cy, r, a0, a1, n = 48) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
+
+// ---------- stadium + pitch ----------
+const CROWD = (() => { const R = rng(7), a = []; for (let i = 0; i < 4200; i++) { const d = 3 + R() * 34, Y = -30 + R() * 165; a.push([-4 - d, Y, d * 0.62 + 0.8, R()]); } return a; })();
+const CROWD_N = (() => { const R = rng(11), a = []; for (let i = 0; i < 4200; i++) { const d = 3 + R() * 34, X = -30 + R() * 128; a.push([X, 113 + d, d * 0.62 + 0.8, R()]); } return a; })();
+const CROWD_S = CROWD_N.map(([X, Y, Z, r]) => [X, 105 - Y, Z, r]);
+function drawPitch(g, home) {
+  const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, home === 'tot' ? '#0b1320' : '#140c10'); sky.addColorStop(1, '#0a0d10');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  // stands (planes rising behind the touchlines / goal lines)
+  g.fillStyle = home === 'tot' ? '#141d2c' : '#22141a';
+  if (path3(g, [[-4, -40], [-4, 145], [-40, 145, 22.3], [-40, -40, 22.3]], true)) g.fill();
+  if (path3(g, [[-30, 113], [98, 113], [98, 150, 23], [-30, 150, 23]], true)) g.fill();
+  if (path3(g, [[-30, -8], [98, -8], [98, -45, 23], [-30, -45, 23]], true)) g.fill();
+  const cols = home === 'tot' ? ['#e9edf3', '#2b3b66', '#9aa6bd', '#556183'] : ['#d9333f', '#f1e9e4', '#8c1f2a', '#b9b2ad'];
+  for (const set of [CROWD, CROWD_N, CROWD_S]) for (const [X, Y, Z, r] of set) {
+    if (FL === 0 && camZ(X, Y, Z) < 2) continue;
+    const q = P(X, Y, Z); if (q.x < -10 || q.x > W + 10 || q.y < -10 || q.y > H + 10) continue;
+    const sz = Math.min(5, Math.max(1.2, q.s * 0.32)); g.globalAlpha = 0.22 + r * 0.3; g.fillStyle = cols[(r * 97 | 0) % 4]; g.fillRect(q.x, q.y, sz, sz * 1.3);
+  }
+  g.globalAlpha = 1;
+  // ad boards (blank, no brands)
+  for (let Y = -10; Y < 115; Y += 6) { g.fillStyle = (Y / 6 | 0) % 2 ? '#1b2a33' : '#22343f'; if (path3(g, [[-3, Y], [-3, Y + 6], [-3, Y + 6, 0.9], [-3, Y, 0.9]], true)) g.fill(); }
+  // grass + mowing stripes
+  g.fillStyle = '#2c7438'; if (path3(g, [[-3, -9], [71, -9], [71, 114], [-3, 114]], true)) g.fill();
+  for (let i = 0; i < 20; i++) { if (i % 2) continue; g.fillStyle = '#34823f'; if (path3(g, [[-3, i * 5.25], [71, i * 5.25], [71, (i + 1) * 5.25], [-3, (i + 1) * 5.25]], true)) g.fill(); }
+  // lines
+  g.strokeStyle = 'rgba(244,241,232,0.88)'; g.lineCap = 'round'; g.lineJoin = 'round';
+  const lw = Math.max(1.4, P(34, 80).s * 0.12); g.lineWidth = lw;
+  const ln = pts => { if (path3(g, pts, false)) g.stroke(); };
+  ln([[0, 0], [68, 0], [68, 105], [0, 105], [0, 0]]); ln([[0, 52.5], [68, 52.5]]);
+  ln(arcPts(34, 52.5, 9.15, 0, Math.PI * 2, 64));
+  for (const [gy, s] of [[0, 1], [105, -1]]) {
+    ln([[13.84, gy], [13.84, gy + s * 16.5], [54.16, gy + s * 16.5], [54.16, gy]]);
+    ln([[24.84, gy], [24.84, gy + s * 5.5], [43.16, gy + s * 5.5], [43.16, gy]]);
+  }
+  // penalty arcs (X across, Y along): arc around the spot, outside the box
+  for (const [sp, edge, s] of [[11, 16.5, 1], [94, 88.5, -1]]) {
+    const pts = []; for (let i = 0; i <= 24; i++) { const a = lerp(-Math.acos(5.5 / 9.15), Math.acos(5.5 / 9.15), i / 24); pts.push([34 + Math.sin(a) * 9.15, sp + s * Math.cos(a) * 9.15]); }
+    ln(pts);
+  }
+  g.fillStyle = 'rgba(244,241,232,0.88)';
+  for (const [x, y] of [[34, 11], [34, 94], [34, 52.5]]) { if (FL === 0 && camZ(x, y) < 1) continue; const q = P(x, y); g.beginPath(); g.ellipse(q.x, q.y, lw * 1.4, lw * 0.8, 0, 0, 7); g.fill(); }
+}
+function drawGoal(g, gy, s, bulge = 0, bx = 34) {
+  const x0 = 30.34, x1 = 37.66, h = 2.44, d = 2.0;
+  g.strokeStyle = 'rgba(244,241,232,0.35)'; g.lineWidth = 1;
+  const by = (X, Z) => gy + s * (d + bulge * Math.exp(-((X - bx) ** 2) / 3 - ((Z - 0.6) ** 2) / 1.5));
+  for (let X = x0; X <= x1 + .01; X += 0.6) { if (path3(g, [[X, gy, h], [X, by(X, h), h * .8], ...Array.from({ length: 9 }, (_, i) => [X, by(X, h * .8 * (1 - i / 8)), h * .8 * (1 - i / 8)])], false)) g.stroke(); }
+  for (let Z = 0; Z <= h * .8; Z += 0.4) { if (path3(g, Array.from({ length: 14 }, (_, i) => { const X = lerp(x0, x1, i / 13); return [X, by(X, Z), Z]; }), false)) g.stroke(); }
+  g.strokeStyle = '#fbfaf6'; g.lineWidth = Math.max(2.5, P(34, gy).s * 0.14);
+  if (path3(g, [[x0, gy, 0], [x0, gy, h], [x1, gy, h], [x1, gy, 0]], false)) g.stroke();
+}
+
+// ---------- football (also the goal-tally icon) ----------
+function football(g, x, y, r, rot = 0, a = 1) {
+  g.save(); g.globalAlpha *= a; g.translate(x, y); g.rotate(rot);
+  const sh = g.createRadialGradient(-r * .35, -r * .35, r * .1, 0, 0, r); sh.addColorStop(0, '#ffffff'); sh.addColorStop(1, '#cfd3d6');
+  g.fillStyle = sh; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
+  g.save(); g.clip(); g.fillStyle = '#16191c';
+  const pent = (cx, cy, rr, ro) => { g.beginPath(); for (let i = 0; i < 5; i++) { const an = ro + i * Math.PI * 2 / 5; g.lineTo(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr); } g.closePath(); g.fill(); };
+  pent(0, 0, r * .36, -Math.PI / 2);
+  for (let i = 0; i < 5; i++) { const an = -Math.PI / 2 + Math.PI / 5 + i * Math.PI * 2 / 5; pent(Math.cos(an) * r * 1.02, Math.sin(an) * r * 1.02, r * .34, an); }
+  g.restore();
+  g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = Math.max(1, r * .08); g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke();
+  g.restore();
+}
+function ballSlot(g, x, y, r, t0, t, { dashed = false, q = false } = {}) {
+  const k = back((t - t0) / 0.3); if (t < t0) return; g.save(); g.translate(x, y); g.scale(k, k);
+  if (dashed) {
+    g.strokeStyle = C.y; g.lineWidth = 3; g.setLineDash([6, 6]); g.lineDashOffset = -t * 20; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); g.setLineDash([]);
+    if (q) { g.fillStyle = C.y; g.font = `800 italic ${r * 1.3}px Barlow`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, r * .05); }
+  } else football(g, 0, 0, r, 0.3);
+  g.restore();
+}
+
+// ---------- illustrated players ----------
+const KIT = {
+  ars: { shirt: '#D81F2A', shade: '#A9141E', sleeve: '#FFFFFF', shorts: '#FFFFFF', socks: '#FFFFFF', band: '#D81F2A', num: '#FFFFFF', boot: '#1d1d1f' },
+  tot: { shirt: '#F7F8FA', shade: '#D3D8E0', sleeve: '#F7F8FA', shorts: '#14224D', socks: '#F7F8FA', band: '#14224D', num: '#14224D', boot: '#26282b' },
+  totgk: { shirt: '#B7E04B', shade: '#8DB52F', sleeve: '#B7E04B', shorts: '#B7E04B', socks: '#B7E04B', band: '#5c7a1a', num: '#1d2a08', boot: '#26282b' },
 };
-const W = 1080, H = 1920;
-const cv = document.getElementById('c');
-const g = cv.getContext('2d');
-
-// ---------- easing / timing ----------
-const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-const p = (t, s, d = 0.35) => clamp((t - s) / d);
-const eOut = x => 1 - Math.pow(1 - x, 3);
-const eInOut = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-const eBack = x => { const c1 = 1.2, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
-const lerp = (a, b, x) => a + (b - a) * x;
-const B = TL.beats; // beat start times (absolute seconds)
-const at = (beat, rel) => B[beat] + rel; // cue helper
-
-// ---------- primitives ----------
-function font(w, s) { g.font = `${w} ${s}px Quicksand`; }
-function text(str, x, y, { w = 600, s = 40, c = C.chalk, a = 1, align = 'left', base = 'alphabetic', ls = 0 } = {}) {
-  g.save(); g.globalAlpha *= a; font(w, s); g.fillStyle = c; g.textAlign = align; g.textBaseline = base;
-  if (ls) g.letterSpacing = ls + 'px';
-  g.fillText(str, x, y); g.restore();
+const pd = (team, skin, hair, hc, beard, extra = {}) => ({ team, skin, hair, hc, beard, ...extra });
+const PL = {
+  eze: pd('ars', '#6E4630', 'short', '#15100c', true, { num: 10, name: 'EZE' }),
+  rice: pd('ars', '#EDBE9C', 'side', '#5a3d22', false, { num: 41, name: 'RICE' }),
+  timber: pd('ars', '#5B3A27', 'short', '#15100c', false, { num: 12, name: 'TIMBER' }),
+  saka: pd('ars', '#4C3121', 'short', '#120d0a', false, { num: 7, name: 'SAKA' }),
+  a1: pd('ars', '#D9A27C', 'side', '#3a2a1c', true), a2: pd('ars', '#3E2A1E', 'short', '#100b08', false), a3: pd('ars', '#E8BC98', 'side', '#c9a46a', false), a4: pd('ars', '#8A5A3C', 'curly', '#1a120c', true),
+  palhinha: pd('tot', '#E4B18C', 'short', '#2b1e15', true, { name: 'PALHINHA' }),
+  bentancur: pd('tot', '#DDA882', 'long', '#2a1c13', true, { name: 'BENTANCUR' }),
+  vdv: pd('tot', '#F0C7A4', 'side', '#a77f4f', false, { name: 'VAN DE VEN' }),
+  vicario: pd('totgk', '#E8B793', 'side', '#2a1d14', true, { name: 'VICARIO' }),
+  t1: pd('tot', '#5a3b28', 'short', '#110c09', false), t2: pd('tot', '#E5B593', 'side', '#4a3320', true), t3: pd('tot', '#C68F6A', 'curly', '#1a120c', false), t4: pd('tot', '#F1CBAA', 'side', '#d0b07a', false), t5: pd('tot', '#7a4e33', 'short', '#120d0a', true),
+};
+const OUT = 'rgba(12,16,20,0.55)';
+function hairCap(g, d, hx, hy, hr, view) {
+  g.fillStyle = d.hc;
+  if (view === 'back') { g.beginPath(); g.arc(hx, hy, hr * 1.02, Math.PI * 0.92, Math.PI * 2.08); g.lineTo(hx + hr * .9, hy + hr * .45); g.quadraticCurveTo(hx, hy + hr * .85, hx - hr * .9, hy + hr * .45); g.closePath(); g.fill(); }
+  else if (view === 'front') { g.beginPath(); g.arc(hx, hy, hr * 1.04, Math.PI * 1.02, Math.PI * 1.98); g.quadraticCurveTo(hx, hy - hr * .45, hx - hr * 1.0, hy - hr * .2); g.closePath(); g.fill(); }
+  else { g.beginPath(); g.arc(hx, hy, hr * 1.04, Math.PI * 0.95, Math.PI * 1.9); g.quadraticCurveTo(hx + hr * .1, hy - hr * .55, hx - hr * .55, hy + hr * .15); g.closePath(); g.fill(); }
+  if (d.hair === 'side') { g.beginPath(); g.ellipse(hx + (view === 'side' ? hr * .35 : 0), hy - hr * .78, hr * .7, hr * .38, view === 'side' ? .3 : 0, 0, 7); g.fill(); }
+  if (d.hair === 'curly') for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(hx - hr * .8 + i * hr * .32, hy - hr * .82 + Math.sin(i * 2) * hr * .08, hr * .26, 0, 7); g.fill(); }
+  if (d.hair === 'long') { if (view === 'side') { g.beginPath(); g.ellipse(hx - hr * .9, hy + hr * .1, hr * .38, hr * .62, -.3, 0, 7); g.fill(); } else if (view === 'back') { g.beginPath(); g.ellipse(hx, hy + hr * .55, hr * .35, hr * .4, 0, 0, 7); g.fill(); } else { g.fillRect(hx - hr * 1.05, hy - hr * .2, hr * .3, hr * .9); g.fillRect(hx + hr * .75, hy - hr * .2, hr * .3, hr * .9); } }
 }
-function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
-function pop(t, s, fn, { d = 0.3, cx = 0, cy = 0 } = {}) {
-  const k = p(t, s, d); if (k <= 0) return;
-  g.save(); g.globalAlpha *= clamp(k * 2);
-  const sc = lerp(0.9, 1, eBack(k));
-  g.translate(cx, cy); g.scale(sc, sc); g.translate(-cx, -cy);
-  fn(k); g.restore();
-}
-function pill(str, x, y, { bg = C.gold, fg = C.ink, s = 34, w = 700, padX = 26, h = 64, align = 'left' } = {}) {
-  font(w, s); const tw = g.measureText(str).width; const bw = tw + padX * 2;
-  const bx = align === 'center' ? x - bw / 2 : x;
-  g.fillStyle = bg; rr(bx, y, bw, h, h / 2); g.fill();
-  text(str, bx + padX, y + h / 2 + 1, { w, s, c: fg, base: 'middle' });
-  return bw;
-}
-function ball(x, y, r, { a = 1, c = C.chalk, outline = false } = {}) {
-  g.save(); g.globalAlpha *= a;
-  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
-  if (outline) { g.setLineDash([8, 7]); g.strokeStyle = c; g.lineWidth = 4; g.stroke(); g.setLineDash([]); }
-  else {
-    g.fillStyle = c; g.fill();
-    g.fillStyle = C.ink; g.beginPath();
-    for (let i = 0; i < 5; i++) { const an = -Math.PI / 2 + i * 2 * Math.PI / 5; g.lineTo(x + Math.cos(an) * r * .38, y + Math.sin(an) * r * .38); }
-    g.closePath(); g.fill();
+// h = full height in px; o: { dir, run (0..1), ph, kick (0..1), view: side|back|front, arms: 'run'|'up'|'hips', a }
+function drawPlayer(g, x, y, h, d, o = {}) {
+  const { dir = 1, run = 0, ph = 0, kick = -1, view = 'side', arms = 'run', a = 1, bob = 0 } = o;
+  const K = KIT[d.team], u = h / 100;
+  g.save(); g.globalAlpha *= a; g.translate(x, y);
+  g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(0, 0, 13 * u, 3.2 * u, 0, 0, 7); g.fill();
+  g.scale(u, u); g.lineJoin = 'round'; g.lineCap = 'round';
+  const st = (w = 1.3) => { g.strokeStyle = OUT; g.lineWidth = w; g.stroke(); };
+  if (view === 'side') {
+    g.scale(dir, 1); g.translate(0, -Math.abs(Math.sin(ph)) * 2.5 * run + bob); g.rotate(0.13 * run);
+    const leg = (i, front) => {
+      let a = Math.sin(ph + i * Math.PI) * 0.6 * run, b = 0.12 + run * 0.75 * Math.max(0, -Math.sin(ph + i * Math.PI));
+      if (front && kick >= 0) { a = kick < .45 ? lerp(0, -0.85, kick / .45) : lerp(-0.85, 1.25, (kick - .45) / .55); b = kick < .45 ? lerp(.1, 1.3, kick / .45) : lerp(1.3, .05, (kick - .45) / .55); }
+      const hx = 0, hy = -50, kx = hx + Math.sin(a) * 24, ky = hy + Math.cos(a) * 24, ax = kx + Math.sin(a - b) * 24, ay = ky + Math.cos(a - b) * 24;
+      g.globalAlpha = front ? 1 : .86;
+      g.strokeStyle = d.skin; g.lineWidth = 8.5; g.beginPath(); g.moveTo(hx, hy); g.lineTo(kx, ky); g.stroke();
+      g.strokeStyle = K.socks; g.lineWidth = 7; g.beginPath(); g.moveTo(lerp(kx, ax, .18), lerp(ky, ay, .18)); g.lineTo(ax, ay); g.stroke();
+      g.strokeStyle = K.band; g.lineWidth = 7.2; g.beginPath(); g.moveTo(lerp(kx, ax, .2), lerp(ky, ay, .2)); g.lineTo(lerp(kx, ax, .3), lerp(ky, ay, .3)); g.stroke();
+      g.fillStyle = K.boot; g.beginPath(); g.ellipse(ax + 3.5 * Math.cos(a - b), ay + 1, 6.5, 3.4, a - b, 0, 7); g.fill();
+      g.globalAlpha = 1;
+    };
+    const arm = (i, front) => {
+      let a = arms === 'up' ? -2.5 + i * .5 : -Math.sin(ph + i * Math.PI) * 0.75 * run + 0.12, b = arms === 'up' ? 0.3 : 0.35 + run * 0.9;
+      if (kick >= 0) a = i ? -0.9 : 0.8;
+      const sx = 1, sy = -79, ex = sx + Math.sin(a) * 14, ey = sy + Math.cos(a) * 14, wx = ex + Math.sin(a + b) * 13, wy = ey + Math.cos(a + b) * 13;
+      g.globalAlpha = front ? 1 : .86;
+      g.strokeStyle = d.skin; g.lineWidth = 5.4; g.beginPath(); g.moveTo(ex, ey); g.lineTo(wx, wy); g.stroke();
+      g.strokeStyle = K.sleeve; g.lineWidth = 6.6; g.beginPath(); g.moveTo(sx, sy); g.lineTo(lerp(sx, ex, .75), lerp(sy, ey, .75)); g.stroke();
+      g.fillStyle = d.skin; g.beginPath(); g.arc(wx, wy, 3.1, 0, 7); g.fill();
+      g.globalAlpha = 1;
+    };
+    arm(1, false); leg(1, false);
+    g.fillStyle = K.shorts; g.beginPath(); g.roundRect(-8.5, -57, 17, 13, 3); g.fill(); st();
+    g.fillStyle = K.shirt; g.beginPath(); g.moveTo(-9, -83); g.lineTo(10, -83); g.lineTo(8.5, -54); g.lineTo(-8, -54); g.closePath(); g.fill(); st();
+    g.fillStyle = K.shade; g.beginPath(); g.moveTo(-9, -83); g.lineTo(-3, -83); g.lineTo(-3, -54); g.lineTo(-8, -54); g.closePath(); g.globalAlpha = .45; g.fill(); g.globalAlpha = 1;
+    leg(0, true); arm(0, true);
+    g.fillStyle = d.skin; g.fillRect(-1.5, -88, 6, 6);
+    const hx = 3, hy = -92, hr = 7.6;
+    g.beginPath(); g.arc(hx, hy, hr, 0, 7); g.fill(); st(1.1);
+    if (d.beard) { g.save(); g.beginPath(); g.arc(hx, hy, hr, 0, 7); g.clip(); g.fillStyle = d.hc; g.globalAlpha = .85; g.beginPath(); g.moveTo(hx - 1, hy + 1.5); g.lineTo(hx + 9, hy + 0.5); g.lineTo(hx + 9, hy + 9); g.lineTo(hx - 3, hy + 9); g.closePath(); g.fill(); g.restore(); }
+    hairCap(g, d, hx, hy, hr, 'side');
+    g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.arc(hx - 1.2, hy + .6, 1.8, 0, 7); g.fill(); // ear
+    g.fillStyle = d.skin; g.beginPath(); g.moveTo(hx + 7.2, hy - 1.5); g.lineTo(hx + 9.6, hy + 1.4); g.lineTo(hx + 7.2, hy + 2); g.fill(); // nose
+  } else {
+    // front / back view
+    g.translate(0, bob);
+    const leg = i => {
+      const s = i ? 1 : -1, lift = Math.max(0, Math.sin(ph + i * Math.PI)) * 9 * run;
+      g.strokeStyle = d.skin; g.lineWidth = 8.5; g.beginPath(); g.moveTo(s * 5, -50); g.lineTo(s * 5.5, -27 - lift * .6); g.stroke();
+      g.strokeStyle = K.socks; g.lineWidth = 7.2; g.beginPath(); g.moveTo(s * 5.5, -24 - lift * .6); g.lineTo(s * 5.5, -3 - lift); g.stroke();
+      g.strokeStyle = K.band; g.beginPath(); g.moveTo(s * 5.5, -24 - lift * .6); g.lineTo(s * 5.5, -21 - lift * .6); g.stroke();
+      g.fillStyle = K.boot; g.beginPath(); g.ellipse(s * 5.8, -1.5 - lift, 4.6, 3.2, 0, 0, 7); g.fill();
+    };
+    leg(0); leg(1);
+    const arm = i => {
+      const s = i ? 1 : -1; let ex, ey, wx, wy;
+      if (arms === 'up') { ex = s * 21; ey = -96; wx = s * 27; wy = -112; }
+      else if (arms === 'hips') { ex = s * 19; ey = -70; wx = s * 10; wy = -57; }
+      else { const sw = Math.sin(ph + i * Math.PI) * 4 * run; ex = s * 13.5; ey = -67 + sw; wx = s * 14; wy = -55 + sw; }
+      g.strokeStyle = d.skin; g.lineWidth = 5.4; g.beginPath(); g.moveTo(ex, ey); g.lineTo(wx, wy); g.stroke();
+      g.strokeStyle = K.sleeve; g.lineWidth = 6.8; g.beginPath(); g.moveTo(s * 10.5, -80); g.lineTo(lerp(s * 10.5, ex, .8), lerp(-80, ey, .8)); g.stroke();
+      g.fillStyle = d.skin; g.beginPath(); g.arc(wx, wy, 3.1, 0, 7); g.fill();
+    };
+    arm(0); arm(1);
+    g.fillStyle = K.shorts; g.beginPath(); g.roundRect(-10.5, -57, 21, 13, 3); g.fill(); st();
+    g.fillStyle = K.shirt; g.beginPath(); g.moveTo(-11.5, -83); g.lineTo(11.5, -83); g.lineTo(10, -54); g.lineTo(-10, -54); g.closePath(); g.fill(); st();
+    g.fillStyle = K.sleeve; g.beginPath(); g.moveTo(-11.5, -83); g.lineTo(-7.5, -83); g.lineTo(-8.5, -74); g.lineTo(-12.2, -76); g.closePath(); g.fill(); g.beginPath(); g.moveTo(11.5, -83); g.lineTo(7.5, -83); g.lineTo(8.5, -74); g.lineTo(12.2, -76); g.closePath(); g.fill();
+    if (view === 'back' && d.num) {
+      g.fillStyle = K.num; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      if (d.name && h > 140) { g.font = '700 4.2px Quicksand'; g.fillText(d.name, 0, -76.5); }
+      g.font = `800 italic ${h > 140 ? 15 : 17}px Barlow`; g.fillText(String(d.num), 0, h > 140 ? -59.5 : -58);
+    }
+    g.fillStyle = d.skin; g.fillRect(-3, -88, 6, 6);
+    const hx = 0, hy = -92, hr = 7.8;
+    g.beginPath(); g.arc(hx, hy, hr, 0, 7); g.fill(); st(1.1);
+    g.beginPath(); g.ellipse(-hr, hy + .5, 1.6, 2.4, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(hr, hy + .5, 1.6, 2.4, 0, 0, 7); g.fill();
+    if (view === 'front' && d.beard) { g.save(); g.beginPath(); g.arc(hx, hy, hr, 0, 7); g.clip(); g.fillStyle = d.hc; g.globalAlpha = .85; g.beginPath(); g.ellipse(hx, hy + hr * .75, hr * .85, hr * .5, 0, 0, 7); g.fill(); g.restore(); }
+    hairCap(g, d, hx, hy, hr, view);
   }
   g.restore();
 }
-function token(x, y, { c = C.red, label = '', num = '', a = 1, r = 30, ring = 0, labelA = 1 } = {}) {
-  g.save(); g.globalAlpha *= a;
-  if (ring > 0) { g.beginPath(); g.arc(x, y, r + 14 + ring * 10, 0, Math.PI * 2); g.strokeStyle = C.gold; g.globalAlpha *= (1 - ring * .6); g.lineWidth = 5; g.stroke(); g.globalAlpha = a; }
-  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = c; g.fill();
-  if (num) text(num, x, y + 2, { w: 700, s: 26, c: c === C.red ? '#fff' : C.ink, align: 'center', base: 'middle' });
-  if (label && labelA > 0) text(label, x, y + r + 34, { w: 700, s: 26, c: C.chalk, align: 'center', a: labelA, ls: 1.5 });
+
+// ---------- telestrator drawing ----------
+const wob = (i, t = 0) => Math.sin(i * 12.9898 + 1.3) * 1.6;
+function marker(g, pts, k, color, { w = 7, dashed = false, arrow = true } = {}) {
+  if (k <= 0 || pts.length < 2) return;
+  pts = pts.map((p, i) => ({ x: p.x + wob(i), y: p.y + wob(i + 7) }));
+  const seg = []; let tot = 0; for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); seg.push(l); tot += l; }
+  const want = tot * clamp(k); const vis = [pts[0]]; let acc = 0, end = pts[0], ang = 0;
+  for (let i = 1; i < pts.length; i++) { const l = seg[i - 1]; ang = Math.atan2(pts[i].y - pts[i - 1].y, pts[i].x - pts[i - 1].x); if (acc + l >= want) { const f = (want - acc) / l; end = { x: lerp(pts[i - 1].x, pts[i].x, f), y: lerp(pts[i - 1].y, pts[i].y, f) }; vis.push(end); break; } acc += l; vis.push(pts[i]); end = pts[i]; }
+  const strokeAll = () => { g.beginPath(); vis.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.stroke(); };
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; if (dashed) g.setLineDash([w * 2.6, w * 1.9]);
+  g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = w + 6; strokeAll();
+  g.shadowColor = color; g.shadowBlur = 18; g.strokeStyle = color; g.lineWidth = w; strokeAll(); g.shadowBlur = 0;
+  g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = w * .28; strokeAll(); g.setLineDash([]);
+  if (arrow && k > .9) { const s = back((k - .9) / .1) * (w * 2.6); g.translate(end.x, end.y); g.rotate(ang); g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.moveTo(s * 1.25, 0); g.lineTo(-s * .8, -s * .95); g.lineTo(-s * .8, s * .95); g.closePath(); g.fill(); g.fillStyle = color; g.beginPath(); g.moveTo(s, 0); g.lineTo(-s * .6, -s * .7); g.lineTo(-s * .6, s * .7); g.closePath(); g.fill(); }
   g.restore();
 }
-function arrow(x1, y1, x2, y2, k, { c = C.gold, dash = false, w = 7, head = true } = {}) {
+const wpts = (arr, Z = 0.05) => arr.map(([X, Y, z]) => P(X, Y, z ?? Z));
+const curve = (a, b, bend = 0, n = 24) => { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1]; const cx = mx - dy * bend, cy = my + dx * bend; return Array.from({ length: n + 1 }, (_, i) => { const s = i / n; return [(1 - s) * (1 - s) * a[0] + 2 * (1 - s) * s * cx + s * s * b[0], (1 - s) * (1 - s) * a[1] + 2 * (1 - s) * s * cy + s * s * b[1]]; }); };
+function ring(g, X, Y, k, color, t, r = 1.55) {
+  if (k <= 0) return; const kk = clamp(k);
+  g.save(); g.lineCap = 'round';
+  g.fillStyle = color; g.globalAlpha = .16 * kk; if (path3(g, arcPts(X, Y, r, 0, Math.PI * 2, 40), true)) g.fill(); g.globalAlpha = 1;
+  g.shadowColor = color; g.shadowBlur = 14; g.strokeStyle = color; g.lineWidth = Math.max(3, P(X, Y).s * .16);
+  if (path3(g, arcPts(X, Y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ease(kk / .8), 40), false)) g.stroke();
+  g.shadowBlur = 0; g.globalAlpha = kk; g.lineWidth = Math.max(1.6, P(X, Y).s * .06); g.setLineDash([7, 7]); g.lineDashOffset = -t * 60;
+  if (path3(g, arcPts(X, Y, r * 1.38, 0, Math.PI * 2, 48), false)) g.stroke();
+  g.restore();
+}
+function patch(g, poly, k, color = C.red) {
+  if (k <= 0) return; g.save(); g.globalAlpha = .36 * clamp(k / .5); g.fillStyle = color; if (path3(g, poly, true)) g.fill();
+  g.globalAlpha = clamp(k); g.strokeStyle = color; g.lineWidth = 3; g.setLineDash([12, 9]); g.lineDashOffset = -k * 40; if (path3(g, poly, true)) g.stroke(); g.restore();
+}
+const blob = (cx, cy, rx, ry, n = 28) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; const w = 1 + .07 * Math.sin(a * 3 + 1); return [cx + Math.cos(a) * rx * w, cy + Math.sin(a) * ry * w]; });
+function label(g, x, y, title, subt, color, k, { align = 'left' } = {}) {
   if (k <= 0) return;
-  const x = lerp(x1, x2, k), y = lerp(y1, y2, k);
-  g.save(); g.strokeStyle = c; g.fillStyle = c; g.lineWidth = w; g.lineCap = 'round';
-  if (dash) g.setLineDash([18, 16]);
-  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x, y); g.stroke(); g.setLineDash([]);
-  if (head && k > .15) {
-    const an = Math.atan2(y2 - y1, x2 - x1), L = 26;
-    g.beginPath(); g.moveTo(x, y); g.lineTo(x - L * Math.cos(an - .45), y - L * Math.sin(an - .45));
-    g.lineTo(x - L * Math.cos(an + .45), y - L * Math.sin(an + .45)); g.closePath(); g.fill();
-  }
+  g.save(); g.font = '700 40px Quicksand'; const tw = g.measureText(title).width; g.font = '600 21px Barlow'; g.letterSpacing = '2px'; const sw = subt ? g.measureText(subt).width : 0; g.letterSpacing = '0px';
+  const w = Math.max(tw, sw) + 52, h = subt ? 92 : 66; if (align === 'right') x -= w; if (align === 'center') x -= w / 2;
+  const kk = ease(k / .35); g.translate(lerp(-16, 0, kk), 0); g.beginPath(); g.rect(x - 4, y - 4, (w + 8) * kk, h + 8); g.clip();
+  g.fillStyle = C.card; g.fillRect(x, y, w, h); g.fillStyle = color; g.fillRect(x, y, 8, h);
+  g.fillStyle = C.chalk; g.font = '700 40px Quicksand'; g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillText(title, x + 28, y + 48);
+  if (subt) { g.font = '600 21px Barlow'; g.letterSpacing = '2px'; g.fillStyle = color; g.fillText(subt, x + 28, y + 78); }
   g.restore();
 }
-function shirt(cx, cy, s, num) { // generic home shirt: red body, white sleeves (no crest, no sponsor)
-  g.save(); g.translate(cx, cy); g.scale(s, s);
-  g.fillStyle = '#F4F1EA'; // sleeves
-  g.beginPath(); g.moveTo(-60, -90); g.lineTo(-130, -55); g.lineTo(-105, 5); g.lineTo(-62, -12); g.closePath(); g.fill();
-  g.beginPath(); g.moveTo(60, -90); g.lineTo(130, -55); g.lineTo(105, 5); g.lineTo(62, -12); g.closePath(); g.fill();
-  g.fillStyle = C.red;
-  g.beginPath(); g.moveTo(-60, -92); g.quadraticCurveTo(0, -60, 60, -92); g.lineTo(64, 110); g.quadraticCurveTo(0, 120, -64, 110); g.closePath(); g.fill();
-  g.strokeStyle = '#F4F1EA'; g.lineWidth = 6; g.beginPath(); g.moveTo(-26, -78); g.quadraticCurveTo(0, -58, 26, -78); g.stroke();
-  text(num, 0, 22, { w: 700, s: 96, c: '#F4F1EA', align: 'center', base: 'middle' });
+function nameTag(g, X, Y, name, color, k, h) { if (k <= 0) return; const q = P(X, Y); g.save(); g.globalAlpha = clamp(k / .3); g.font = '600 22px Barlow'; g.letterSpacing = '2px'; const w = g.measureText(name).width + 22; const y = q.y - h - 40; g.fillStyle = C.card; g.fillRect(q.x - w / 2, y, w, 30); g.fillStyle = color; g.fillRect(q.x - w / 2, y + 27, w, 3); g.fillStyle = C.chalk; g.textAlign = 'center'; g.fillText(name, q.x, y + 22); g.restore(); }
+function spotlight(g, x, y, rx, ry, k) { if (k <= 0) return; g.save(); g.fillStyle = `rgba(0,0,0,${.42 * clamp(k)})`; g.beginPath(); g.rect(0, 0, W, H); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill('evenodd'); g.restore(); }
+
+// ---------- packaging ----------
+function bug(g, mode, t) {
+  g.save(); g.fillStyle = C.y; g.fillRect(1452, 38, 428, 46);
+  GF.mark(g, 1460, 39, 44, t, { line: '#0C1411', fill: C.y });
+  g.fillStyle = '#0C1411'; g.font = '700 26px Quicksand'; g.textAlign = 'left'; g.letterSpacing = '0px'; g.textBaseline = 'middle'; g.fillText('The Gunners Fuse', 1512, 62);
+  const col = { LIVE: C.red, ANALYSIS: C.y, REPLAY: C.cy, BOARD: C.chalk }[mode] || C.chalk;
+  g.fillStyle = 'rgba(8,12,14,.92)'; g.fillRect(1452, 84, 428, 30);
+  g.fillStyle = col; if (mode === 'LIVE') { g.globalAlpha = .6 + .4 * Math.sin(t * 6); } g.beginPath(); g.arc(1472, 99, 6, 0, 7); g.fill(); g.globalAlpha = 1;
+  g.font = '600 20px Barlow'; g.letterSpacing = '3px'; g.fillStyle = col; g.fillText(mode, 1488, 100);
   g.restore();
 }
-function ezeCard(x, y, w, h, { sub = 'Arsenal · No. 10' } = {}) {
-  g.save();
-  const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, '#2A2F38'); gr.addColorStop(1, '#1A1D23');
-  g.fillStyle = gr; rr(x, y, w, h, 36); g.fill();
-  g.strokeStyle = C.red; g.lineWidth = 4; rr(x, y, w, h, 36); g.stroke();
-  g.save(); rr(x, y, w, h, 36); g.clip(); shirt(x + 150, y + h / 2 + 20, 1.05, '10'); g.restore();
-  text('Eberechi Eze', x + 300, y + h / 2 - 8, { w: 700, s: 62 });
-  text(sub, x + 302, y + h / 2 + 50, { w: 600, s: 34, c: C.grey });
+function scoreBar(g, sb, t) {
+  // sb: { h, a, sh, sa, min, flip: time the away/home number changes, side: 'h'|'a' }
+  g.save(); g.fillStyle = 'rgba(8,12,14,.92)'; g.fillRect(1392, 926, 488, 70);
+  g.fillStyle = C.y; g.fillRect(1392, 926, 6, 70);
+  g.font = '600 30px Barlow'; g.letterSpacing = '3px'; g.fillStyle = C.chalk; g.textBaseline = 'middle';
+  g.textAlign = 'left'; g.fillText(sb.h, 1420, 962); g.textAlign = 'right'; g.fillText(sb.a, 1718, 962); g.letterSpacing = '0px';
+  const num = (x, v0, v1, ft) => {
+    const k = sb.flip == null ? 1 : clamp((t - ft) / .5); g.save(); g.beginPath(); g.rect(x - 30, 932, 60, 58); g.clip();
+    if (k > 0 && k < 1 && v0 !== v1) { g.fillStyle = `rgba(255,212,0,${.5 * (1 - k)})`; g.fillRect(x - 30, 932, 60, 58); }
+    g.font = '800 italic 50px Barlow'; g.textAlign = 'center'; g.fillStyle = C.chalk;
+    if (v0 === v1 || k <= 0) g.fillText(String(v0), x, 963); else if (k >= 1) g.fillText(String(v1), x, 963); else { const e = eio(k); g.fillText(String(v0), x, 963 - 58 * e); g.fillText(String(v1), x, 963 + 58 * (1 - e)); }
+    g.restore();
+  };
+  num(1527, sb.sh[0], sb.sh[1], sb.flip); g.fillStyle = C.grey; g.font = '800 italic 40px Barlow'; g.textAlign = 'center'; g.fillText('–', 1558, 961); num(1590, sb.sa[0], sb.sa[1], sb.flip);
+  g.fillStyle = C.y; g.fillRect(1742, 936, 120, 50); g.fillStyle = '#0C1411'; g.font = '800 italic 36px Barlow'; g.fillText(sb.min, 1802, 962);
   g.restore();
 }
+function srcClock(g, txt, icon, col = C.chalk) {
+  g.save(); g.fillStyle = 'rgba(8,12,14,.86)'; g.fillRect(40, 38, 330, 52); g.fillStyle = col; g.fillRect(40, 38, 6, 52);
+  g.font = '500 24px Plex'; g.textAlign = 'left'; g.letterSpacing = '0px'; g.textBaseline = 'middle'; g.fillStyle = col; g.fillText(icon, 62, 65); g.fillStyle = C.chalk; g.fillText(txt, 112, 65); g.restore();
+}
+function boardBg(g, t) {
+  g.fillStyle = C.board; g.fillRect(0, 0, W, H); g.strokeStyle = 'rgba(244,241,232,0.045)'; g.lineWidth = 1;
+  for (let x = 0; x <= W; x += 60) { g.beginPath(); g.moveTo(x + .5, 0); g.lineTo(x + .5, H); g.stroke(); }
+  for (let y = 0; y <= H; y += 60) { g.beginPath(); g.moveTo(0, y + .5); g.lineTo(W, y + .5); g.stroke(); }
+}
+function reveal(g, k, x, y, w, h, fn) { if (k <= 0) return; g.save(); g.beginPath(); g.rect(x, y, w * ease(k), h); g.clip(); fn(); g.restore(); }
+function txt(g, s, x, y, font, col, { align = 'left', ls = 0, base = 'alphabetic' } = {}) { g.font = font; g.fillStyle = col; g.textAlign = align; g.textBaseline = base; g.letterSpacing = ls + 'px'; g.fillText(s, x, y); g.letterSpacing = '0px'; return g.measureText(s).width; }
+function circleMark(g, x, y, rx, ry, k, col = C.red) { if (k <= 0) return; g.save(); g.strokeStyle = col; g.lineWidth = 6; g.lineCap = 'round'; g.shadowColor = col; g.shadowBlur = 12; g.beginPath(); const a0 = -2.2; for (let i = 0; i <= 60 * clamp(k); i++) { const a = a0 + i / 60 * Math.PI * 2.15; const w = 1 + .05 * Math.sin(i * .7); const px = x + Math.cos(a) * rx * w, py = y + Math.sin(a) * ry * w; i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); g.restore(); }
 
-// ---------- pitch (vertical half, attacking up) ----------
-const P = { x: 90, y: 330, w: 900, h: 1080 };
-const px = fx => P.x + fx * P.w, py = fy => P.y + fy * P.h;
-function pitch(a = 1) {
-  g.save(); g.globalAlpha *= a;
-  g.fillStyle = C.slate; rr(P.x, P.y, P.w, P.h, 40); g.fill();
-  g.save(); rr(P.x, P.y, P.w, P.h, 40); g.clip();
-  for (let i = 0; i < 8; i += 2) { g.fillStyle = C.slate2; g.fillRect(P.x, P.y + i * P.h / 8, P.w, P.h / 8); }
+// ---------- play machinery: players & ball keyed on a play clock ----------
+function track(keys) { // keys: [[p, X, Y(, Z)]...] -> fn(p) -> {X,Y,Z,dist}
+  const cum = [0]; for (let i = 1; i < keys.length; i++) cum.push(cum[i - 1] + Math.hypot(keys[i][1] - keys[i - 1][1], keys[i][2] - keys[i - 1][2]));
+  return p => { if (p <= keys[0][0]) return { X: keys[0][1], Y: keys[0][2], Z: keys[0][3] || 0, dist: 0 };
+    for (let i = 1; i < keys.length; i++) if (p <= keys[i][0]) { const f = (p - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]); return { X: lerp(keys[i - 1][1], keys[i][1], f), Y: lerp(keys[i - 1][2], keys[i][2], f), Z: lerp(keys[i - 1][3] || 0, keys[i][3] || 0, f), dist: lerp(cum[i - 1], cum[i], f) }; }
+    const k = keys[keys.length - 1]; return { X: k[1], Y: k[2], Z: k[3] || 0, dist: cum[cum.length - 1] }; };
+}
+// ball with an arc: keys [[p, X, Y, peakZ]] where peakZ is the arc height of the leg ending at that key
+function ballTrack(keys) { return p => { if (p <= keys[0][0]) return { X: keys[0][1], Y: keys[0][2], Z: keys[0][4] || 0 };
+  for (let i = 1; i < keys.length; i++) if (p <= keys[i][0]) { const f = (p - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]); const z0 = keys[i - 1][4] || 0, z1 = keys[i][4] || 0; return { X: lerp(keys[i - 1][1], keys[i][1], f), Y: lerp(keys[i - 1][2], keys[i][2], f), Z: lerp(z0, z1, f) + (keys[i][3] || 0) * 4 * f * (1 - f) }; }
+  const k = keys[keys.length - 1]; return { X: k[1], Y: k[2], Z: k[4] || 0 }; }; }
+let PS = 2.0; // illustrated players drawn larger than life so they read at broadcast distance
+function drawPlay(g, players, p, view = 'side', facingCam = null) {
+  const items = players.map(pl => {
+    const a = pl.tr(p), b = pl.tr(p + .06), sp = Math.hypot(b.X - a.X, b.Y - a.Y) / .06;
+    const qa = P(a.X, a.Y), qb = P(a.X + (b.X - a.X) * 5, a.Y + (b.Y - a.Y) * 5);
+    let dir = pl.dir || (qb.x - qa.x < -0.5 ? -1 : 1); if (sp < .4 && pl.face) dir = pl.face;
+    const kick = pl.kick && p >= pl.kick[0] && p <= pl.kick[1] ? (p - pl.kick[0]) / (pl.kick[1] - pl.kick[0]) : -1;
+    return { pl, a, q: qa, z: camZ(a.X, a.Y), run: clamp(sp / 6.5), ph: a.dist * 1.15 + (pl.ph0 || 0), dir, kick };
+  }).filter(it => FL > 0 || it.z > 2).sort((m, n) => n.z - m.z);
+  for (const it of items) { const h = it.q.s * 1.8 * (view === 'side' ? PS : 1.05); const v = view === 'side' ? 'side' : (it.pl.d.team === 'ars' ? 'back' : 'front'); drawPlayer(g, it.q.x, it.q.y, h, it.pl.d, { dir: it.dir, run: it.run, ph: it.ph, kick: it.kick, view: v, bob: Math.sin(p * 3 + (it.pl.ph0 || 0)) * .6 * (1 - it.run), a: it.pl.alpha ?? 1 }); }
+  return items;
+}
+function drawBall(g, b, trail = []) {
+  if (FL === 0 && camZ(b.X, b.Y, b.Z) < 1.5) return;
+  const q0 = P(b.X, b.Y, 0), q = P(b.X, b.Y, b.Z), r = Math.max(6, q.s * .11 * 2.3);
+  g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(q0.x, q0.y, r * 1.1, r * .4, 0, 0, 7); g.fill();
+  if (trail.length > 1) { g.save(); g.lineCap = 'round'; for (let i = 1; i < trail.length; i++) { const a = P(...trail[i - 1]), c = P(...trail[i]); g.strokeStyle = `rgba(255,212,0,${.55 * i / trail.length})`; g.lineWidth = r * 1.4 * i / trail.length; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(c.x, c.y); g.stroke(); } g.restore(); }
+  football(g, q.x, q.y - 0, r, (b.X + b.Y) * 1.3);
+}
+// clock map: [[sceneT, playT]...]; flat pieces are freezes
+const clockOf = (map, t) => pw(t, map);
+function freezeAt(map, t) { for (let i = 1; i < map.length; i++) if (map[i][1] === map[i - 1][1] && t >= map[i - 1][0] && t < map[i][0]) return { t0: map[i - 1][0], t1: map[i][0] }; return null; }
+function slowAt(map, t) { for (let i = 1; i < map.length; i++) if (t >= map[i - 1][0] && t < map[i][0]) { const r = (map[i][1] - map[i - 1][1]) / (map[i][0] - map[i - 1][0]); return r > 0 && r < .95; } return false; }
+
+// Render a broadcast "picture" with freeze grammar. spec: {cam, home, map, players, ball, goalBulge, trailFrom, ground(g,t,p), over(g,t,p), focus:[X,Y,Z], spot:{rx,ry}, view}
+function picture(g, spec, t) {
+  const p = clockOf(spec.map, t), fz = freezeAt(spec.map, t);
+  CAM = spec.cam(p, t); FL = spec.flat ? spec.flat(t) : 0;
+  const a = L1.getContext('2d'), b = L2.getContext('2d');
+  a.setTransform(1, 0, 0, 1, 0, 0); b.setTransform(1, 0, 0, 1, 0, 0); b.clearRect(0, 0, W, H);
+  drawPitch(a, spec.home);
+  const bl = spec.ball(p), bulge = spec.bulge ? spec.bulge(p) : 0;
+  drawGoal(a, 105, 1, bulge, bl.X); drawGoal(a, 0, -1);
+  const items = drawPlay(b, spec.players, p, spec.view || 'side');
+  const trail = []; for (let i = 6; i >= 1; i--) { const pp = p - i * .04; if (spec.trail && pp >= spec.trail[0] && pp <= spec.trail[1]) { const c = spec.ball(pp); trail.push([c.X, c.Y, c.Z]); } }
+  drawBall(b, bl, trail);
+  // freeze look
+  const fk = fz ? t - fz.t0 : -1;
+  const fq = spec.focus ? P(...spec.focus(p)) : { x: W / 2, y: H / 2 };
+  const sc = fz ? 1 + .035 * (1 - ease(fk / .35)) + .012 * (fk / 2.4) : 1;
+  g.save(); g.translate(fq.x, fq.y); g.scale(sc, sc); g.translate(-fq.x, -fq.y);
+  if (fz) { const d = clamp(fk / .2); g.filter = `saturate(${1 - .42 * d}) brightness(${1 - .1 * d}) contrast(${1 + .05 * d})`; }
+  g.drawImage(L1, 0, 0); g.filter = 'none';
+  if (fz) { g.fillStyle = `rgba(40,70,110,${.12 * clamp(fk / .2)})`; g.fillRect(0, 0, W, H); }
+  if (spec.ground) spec.ground(g, t, p);
+  if (fz) g.filter = `saturate(${1 - .42 * clamp(fk / .2)})`;
+  g.drawImage(L2, 0, 0); g.filter = 'none';
+  if (fz && spec.spot) { const s = spec.spot(t); if (s) spotlight(g, fq.x + (s.dx || 0), fq.y + (s.dy || 0), s.rx, s.ry, clamp((t - (s.t0 ?? fz.t0)) / .3) * (s.k ?? 1)); }
+  if (spec.over) spec.over(g, t, p, items);
   g.restore();
-  g.strokeStyle = 'rgba(233,228,216,0.33)'; g.lineWidth = 4;
-  rr(P.x + 30, P.y + 30, P.w - 60, P.h - 60, 6); g.stroke();
-  g.strokeRect(px(.2), P.y + 30, P.w * .6, 260);  // box
-  g.strokeRect(px(.36), P.y + 30, P.w * .28, 90); // six-yard
-  g.beginPath(); g.arc(px(.5), P.y + 290, 90, 0.2 * Math.PI, 0.8 * Math.PI); g.stroke(); // D
-  g.beginPath(); g.arc(px(.5), P.y + P.h - 30, 130, Math.PI, 2 * Math.PI); g.stroke(); // centre circle half
-  g.fillStyle = 'rgba(233,228,216,0.6)'; g.fillRect(px(.44), P.y + 18, P.w * .12, 12); // goal
+  // vignette (heavier in freezes)
+  const vg = g.createRadialGradient(W / 2, H / 2, H * .45, W / 2, H / 2, H * 1.05); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(0,0,0,${fz ? .55 : .35})`); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  if (fz && fk < .1) { g.fillStyle = `rgba(255,255,255,${.55 * (1 - fk / .1)})`; g.fillRect(0, 0, W, H); }
+  return { p, fz, slow: slowAt(spec.map, t) };
+}
+
+// =====================================================================
+// SEGMENTS (scene time, seconds). Voice beats: TL.beats = [0.3, 5.4, 22.7, 49.4, 60.5, 74.4]
+// =====================================================================
+const pl = (d, keys, extra = {}) => ({ d, tr: track(keys), ...extra });
+
+// ---- Goal 1 · 41' · Arsenal 1-0 → 2-0 · Spurs half-clear, Rice first time, Eze between Palhinha & Bentancur
+const G1 = {
+  home: 'ars',
+  map: [[29.0, 0], [31.4, 2.4], [33.4, 2.4], [34.4, 3.15], [36.4, 3.15], [37.7, 4.45]],
+  players: [
+    pl(PL.eze, [[0, 23.5, 73], [2.4, 26.6, 78.2], [3.15, 29.0, 81.4], [3.45, 30.6, 83.6], [3.85, 32.1, 86.6], [4.45, 33.4, 89.5]], { kick: [3.72, 3.98] }),
+    pl(PL.rice, [[0, 42.5, 69.5], [2.2, 40.6, 73.0], [2.6, 40.3, 73.6], [4.45, 39.0, 77]], { kick: [2.22, 2.55] }),
+    pl(PL.palhinha, [[0, 25.5, 87.5], [2.4, 26.2, 86.0], [3.15, 26.4, 85.2], [4.45, 28.2, 86.6]]),
+    pl(PL.bentancur, [[0, 37.5, 87.5], [2.4, 35.6, 85.4], [3.15, 35.2, 84.8], [4.45, 34.4, 86.2]]),
+    pl(PL.vdv, [[0, 31.5, 99], [0.4, 31.4, 98.6], [2.4, 33.0, 96.2], [3.9, 33.6, 95.4], [4.45, 33.6, 95.2]]),
+    pl(PL.vicario, [[0, 34, 104.2], [3.9, 33.6, 104.0], [4.2, 31.8, 104.4]], { face: 1 }),
+    pl(PL.t1, [[0, 23, 97], [4.45, 24.5, 96]], { face: -1 }), pl(PL.t2, [[0, 44, 97.5], [4.45, 42, 96.5]], { face: -1 }),
+    pl(PL.t3, [[0, 50, 92], [4.45, 47, 90]], { face: -1 }), pl(PL.t4, [[0, 17, 91], [4.45, 19, 90.5]], { face: -1 }),
+    pl(PL.a1, [[0, 38, 96.5], [4.45, 37, 98]], { face: 1 }), pl(PL.saka, [[0, 58, 90], [4.45, 56, 93]], { face: 1 }),
+    pl(PL.a3, [[0, 14, 86], [4.45, 15, 91]], { face: 1 }), pl(PL.a2, [[0, 48, 60], [4.45, 50, 66]], { face: 1 }),
+  ],
+  ball: ballTrack([[0, 31.6, 98.6, 0, 2.2], [2.32, 40.5, 73.4, 9, 0.15], [2.4, 40.6, 73.5, 0, 0.12], [3.47, 30.8, 83.9, 0, .12], [3.86, 32.4, 86.8, 0, .12], [4.04, 33.5, 95.3, 0, .4], [4.24, 31.0, 105.25, 0, .25], [4.3, 30.9, 106.3, 0, .3], [4.45, 30.9, 106.6, 0, .12]]),
+  bulge: p => clamp((p - 4.22) / .08) * (1 - clamp((p - 4.3) / .3)) * .9,
+  trail: [3.86, 4.3],
+  cam: (p, t) => mainCam(lerp(76, 86, eio((p - .2) / 4)), 32, 2650),
+  focus: p => p < 2.8 ? [40.5, 73.5, 1] : [30.5, 83, 1],
+  spot: t => t < 33.4 ? { rx: 420, ry: 300 } : { t0: 34.9, rx: 480, ry: 320 },
+  ground(g, t, p) {
+    ring(g, 40.6, 73.5, (t - 31.55) / .4, C.y, t);
+    if (t > 34.4 && t < 36.6) { ring(g, 26.4, 85.2, (t - 34.5) / .4, C.cy, t); ring(g, 35.2, 84.8, (t - 34.65) / .4, C.cy, t); patch(g, blob(30.8, 85.0, 3.2, 2.3), (t - 34.9) / .5); ring(g, 29.0, 81.4, (t - 35.15) / .4, C.y, t); }
+  },
+  over(g, t, p) {
+    if (t > 31.4 && t < 33.5) { marker(g, wpts(curve([40.4, 73.8], [31, 84.2], .08)), (t - 31.95) / .55, C.y, { dashed: true }); label(g, 1040, 240, 'First time', 'RICE · SPURS ONLY HALF-CLEAR', C.y, (t - 32.35)); nameTag(g, 40.6, 73.5, 'RICE', C.y, t - 31.6, P(40.6, 73.5).s * 1.8 * PS); }
+    if (t > 34.4 && t < 36.5) { marker(g, wpts(curve([29.2, 81.6], [32.4, 87.2], -.12)), (t - 35.4) / .5, C.y, { dashed: true }); label(g, 1130, 205, 'Already gone', 'BETWEEN PALHINHA AND BENTANCUR', C.y, t - 35.75);
+      const hh = P(26.4, 85.2).s * 1.8 * PS; nameTag(g, 26.4, 85.2, 'PALHINHA', C.cy, t - 34.6, hh); nameTag(g, 35.2, 84.8, 'BENTANCUR', C.cy, t - 34.75, hh); nameTag(g, 29.0, 81.4, 'EZE', C.y, t - 35.2, hh); }
+  },
+  score: { h: 'ARS', a: 'TOT', sh: [1, 2], sa: [0, 0], min: "41'", flipP: 4.24 },
+};
+// ---- Goal 2 · 46' · 35 s after half-time · Timber's pass, Eze finishes into the bottom RIGHT corner
+const G2a = {
+  home: 'ars',
+  map: [[37.55, 0], [39.9, 2.35], [41.35, 2.35], [41.4, 2.4]],
+  players: [
+    pl(PL.eze, [[0, 27.5, 80], [2.35, 28.6, 86.4], [2.6, 28.6, 87.2]]),
+    pl(PL.timber, [[0, 60, 70], [2.0, 57, 79.5], [2.6, 56.5, 81]], { kick: [2.05, 2.4] }),
+    pl(PL.t1, [[0, 40, 90], [2.6, 44, 93.5]]), pl(PL.t2, [[0, 50, 88], [2.6, 52.5, 86]]), pl(PL.t4, [[0, 22, 95], [2.6, 24, 97]]),
+    pl(PL.vdv, [[0, 33, 97], [2.6, 36, 98]]), pl(PL.t3, [[0, 44, 78], [2.6, 46, 83]]), pl(PL.palhinha, [[0, 30, 76], [2.6, 30.5, 79]]),
+    pl(PL.vicario, [[0, 34, 104.2], [2.6, 33.5, 104]], { face: -1 }),
+    pl(PL.a1, [[0, 38, 92], [2.6, 40, 99]]), pl(PL.saka, [[0, 63, 95], [2.6, 62, 98]], { face: 1 }), pl(PL.a3, [[0, 15, 84], [2.6, 15, 90]]),
+  ],
+  ball: ballTrack([[0, 59.4, 70.6, 0, .12], [2.0, 57.6, 79.9, 0, .12], [2.35, 56.0, 80.6, 0, .12], [3.2, 29.2, 87.3, 0, .12]]),
+  cam: p => mainCam(lerp(75, 83, eio(p / 2.4)), 38, 2350),
+  focus: () => [36, 86, 1],
+  spot: () => ({ dx: -120, rx: 620, ry: 330 }),
+  ground(g, t) { if (t > 39.9) { ring(g, 28.6, 86.4, (t - 40.0) / .4, C.y, t); patch(g, blob(28.6, 89.2, 4.2, 2.4), (t - 40.25) / .5); } },
+  over(g, t) { if (t > 39.9) { marker(g, wpts(curve([56.2, 80.7], [29, 87.2], .1)), (t - 40.35) / .5, C.y, { dashed: true }); label(g, 1080, 200, '35 seconds in', 'SPURS NOT SETTLED · TIMBER FINDS EZE', C.y, t - 40.6); nameTag(g, 56.6, 80.6, 'TIMBER', C.y, t - 40.3, P(56.6, 80.6).s * 1.8 * PS); } },
+  score: { h: 'ARS', a: 'TOT', sh: [2, 2], sa: [0, 0], min: "46'" },
+};
+const G2b = { // reverse angle behind the shooter: right of the screen = right of the goal
+  home: 'ars', view: 'back',
+  map: [[41.4, 2.4], [42.4, 3.4]],
+  players: [
+    pl(PL.eze, [[2.4, 28.7, 87.0], [2.62, 28.9, 87.6], [3.4, 29.6, 89.6]], { kick: [2.5, 2.7] }),
+    pl(PL.vdv, [[2.4, 32.5, 96.5], [3.4, 33.0, 97.5]]), pl(PL.t1, [[2.4, 40, 94], [3.4, 39, 95]]), pl(PL.t4, [[2.4, 24, 97], [3.4, 25, 98]]),
+    pl(PL.vicario, [[2.4, 33.4, 104.2], [2.75, 34.6, 104.3], [3.0, 35.6, 104.6]]), pl(PL.a1, [[2.4, 40.5, 99], [3.4, 40, 100]]),
+  ],
+  ball: ballTrack([[2.4, 29.0, 87.3, 0, .12], [2.62, 29.3, 87.9, 0, .12], [2.92, 36.9, 105.2, 0, .3], [3.0, 37.0, 106.4, 0, .35], [3.4, 37.0, 106.7, 0, .12]]),
+  bulge: p => clamp((p - 2.9) / .08) * (1 - clamp((p - 3.0) / .4)) * .9,
+  trail: [2.62, 3.0],
+  cam: () => mkCam([30.5, 64, 14], [33.6, 99, 0], 2300),
+  score: { h: 'ARS', a: 'TOT', sh: [2, 3], sa: [0, 0], min: "46'", flipP: 2.92 },
+};
+// ---- Goal 4 · 61' · at Spurs · Eze wins it back, Saka's shot saved, Eze follows in
+const G61 = {
+  home: 'tot',
+  map: [[42.2, 0], [45.75, 3.55], [47.9, 3.55], [49.3, 4.95]],
+  players: [
+    pl(PL.eze, [[0, 27.5, 68.5], [0.9, 30.6, 65.2], [1.1, 31, 65.8], [2.0, 33, 72], [3.55, 32.4, 92.5], [3.95, 33.1, 99.2], [4.95, 34, 101]], { kick: [3.9, 4.05] }),
+    pl(PL.t3, [[0, 33, 68.5], [0.8, 31.6, 65.2], [1.4, 30.5, 64.6], [4.95, 31, 70]], { face: -1 }),
+    pl(PL.saka, [[0, 57, 72], [2.7, 52.5, 84.5], [3.2, 48.5, 89], [4.95, 46, 93]], { kick: [3.08, 3.28] }),
+    pl(PL.vicario, [[0, 34, 104], [3.3, 37.5, 103.8], [3.55, 36.8, 103.4], [3.95, 35.6, 102.8], [4.95, 35, 103]], { face: -1 }),
+    pl(PL.vdv, [[0, 40, 92], [3.55, 41, 97], [4.95, 39, 99]]), pl(PL.t1, [[0, 28, 93], [3.55, 30, 96], [4.95, 31, 97]]), pl(PL.t4, [[0, 50, 86], [3.55, 50.5, 91]]),
+    pl(PL.bentancur, [[0, 38, 74], [3.55, 37, 82]]), pl(PL.a2, [[0, 20, 76], [3.55, 22, 88]]), pl(PL.a1, [[0, 41, 84], [3.55, 40, 95]]),
+  ],
+  ball: ballTrack([[0, 32.4, 68.2, 0, .12], [0.85, 31.0, 65.0, 0, .12], [2.0, 33.4, 72.3, 0, .12], [2.7, 52.6, 84.3, 0, .12], [3.18, 48.9, 88.9, 0, .12], [3.55, 37.0, 103.5, 0, 1.0], [3.95, 33.3, 99.5, .6, .12], [4.06, 33.4, 99.8, 0, .12], [4.24, 34.6, 105.3, 0, .3], [4.3, 34.7, 106.4, 0, .3], [4.95, 34.7, 106.7, 0, .12]]),
+  bulge: p => clamp((p - 4.22) / .08) * (1 - clamp((p - 4.3) / .3)) * .9,
+  trail: [3.18, 3.56],
+  cam: p => mainCam(lerp(68, 88, eio((p - .5) / 3.2)), 34, 2500),
+  focus: () => [34, 97, 1],
+  spot: () => ({ t0: 46.35, dx: -80, rx: 520, ry: 300 }),
+  ground(g, t, p) {
+    if (p > .8 && p < 2.3) ring(g, Math.min(31.2, 30.6 + (p - .9)), 65.4 + Math.max(0, p - 1.1) * 7, (p - .9) / .4, C.y, t);
+    if (t > 45.75 && t < 48.2) { ring(g, 36.8, 103.4, (t - 45.85) / .4, C.cy, t); ring(g, 32.4, 92.5, (t - 46.35) / .4, C.y, t); }
+  },
+  over(g, t, p) {
+    if (p > .9 && p < 2.4) label(g, 300, 760, 'Wins it back', 'EZE · HIMSELF', C.y, (p - 1.0) * 1.3);
+    if (t > 45.75 && t < 48.0) { marker(g, wpts([[32.4, 92.6], [32.9, 96.4], [33.2, 99.3]]), (t - 46.7) / .45, C.y, { dashed: true }); label(g, 560, 215, "Who's following it in?", "SAKA'S SHOT SAVED · 61'", C.y, t - 47.0); nameTag(g, 36.8, 103.4, 'VICARIO', C.cy, t - 45.9, P(36.8, 103.4).s * 1.8 * PS); }
+  },
+  score: { h: 'TOT', a: 'ARS', sh: [1, 1], sa: [2, 3], min: "61'", flipP: 4.24 },
+};
+// ---- Payoff: Spurs press high, lose it in midfield, Eze goes (our read, not a real match)
+const PAY = {
+  home: 'tot',
+  map: [[80.9, 0], [84.2, 3.3], [86.8, 3.3], [89.75, 6.25]],
+  players: [
+    pl(PL.eze, [[0, 22, 50], [3.0, 23, 55], [3.3, 24, 57.5], [6.25, 30.5, 78]]),
+    pl(PL.rice, [[0, 36, 44], [2.9, 34.5, 52.5], [3.3, 34.6, 53.6], [6.25, 37, 63]], { kick: [3.1, 3.35] }),
+    pl(PL.t3, [[0, 34, 64], [2.9, 34.2, 55], [3.3, 33.5, 54.6], [6.25, 31, 60]]), pl(PL.bentancur, [[0, 42, 66], [3.3, 40, 58], [6.25, 38, 64]]),
+    pl(PL.palhinha, [[0, 26, 66], [3.3, 26.5, 58], [6.25, 27, 64]]), pl(PL.t1, [[0, 30, 80], [3.3, 31, 76], [6.25, 31, 84]]), pl(PL.vdv, [[0, 42, 80], [3.3, 41, 75], [6.25, 39, 82]]),
+    pl(PL.t4, [[0, 58, 64], [3.3, 56, 57]]), pl(PL.t5, [[0, 12, 64], [3.3, 13, 57]]),
+    pl(PL.a1, [[0, 52, 46], [6.25, 54, 60]]), pl(PL.saka, [[0, 14, 44], [6.25, 15, 58]], { d: PL.a4 }),
+  ].map(x => x.d === PL.saka ? { ...x, d: PL.a4 } : x),
+  ball: ballTrack([[0, 33.4, 63.4, 0, .12], [2.9, 34.0, 54.0, 0, .12], [3.3, 34.5, 53.6, 0, .12], [4.6, 27.0, 68, 3, .12], [6.25, 30.8, 78.5, 0, .12]]),
+  cam: p => mainCam(lerp(58, 68, eio(p / 6)), 32, 2350),
+  focus: () => [30, 60, 1],
+  spot: () => ({ rx: 640, ry: 330 }),
+  ground(g, t) { if (t > 84.2 && t < 86.9) { ring(g, 34.6, 53.6, (t - 84.3) / .4, C.y, t); ring(g, 24, 57.5, (t - 84.6) / .4, C.y, t); patch(g, [[18, 61], [40, 61], [41, 73], [17, 73]], (t - 84.85) / .5); } },
+  over(g, t, p) {
+    if (p < 3.3) { const k = clamp((t - 81.6) / .5); for (const [x, y0, y1] of [[34, 63, 56.5], [40.5, 65, 59], [27, 65, 59.5], [56, 63, 58], [13, 63, 58]]) marker(g, wpts([[x, y0], [x, y1]]), k, C.cy, { w: 5 }); }
+    if (t > 84.2 && t < 86.9) { marker(g, wpts(curve([24.2, 58], [29.5, 72], -.12)), (t - 85.0) / .5, C.y, { dashed: true }); label(g, 1060, 215, 'I think he gets one', 'OUR READ · AFTER THE TURNOVER', C.y, t - 85.5); nameTag(g, 24, 57.5, 'EZE', C.y, t - 84.7, P(24, 57.5).s * 1.8 * PS); nameTag(g, 34.6, 53.6, 'RICE', C.y, t - 84.4, P(34.6, 53.6).s * 1.8 * PS); }
+  },
+};
+
+// ---------- board pages ----------
+function figureCard(g, x, y, h, d, t, arms, t0) {
+  const k = ease((t - t0) / .5); if (k <= 0) return;
+  g.save(); g.globalAlpha = k; g.translate(0, (1 - k) * 30);
+  g.fillStyle = 'rgba(52,130,63,.16)'; g.beginPath(); g.ellipse(x, y, h * .42, h * .09, 0, 0, 7); g.fill();
+  g.strokeStyle = C.y; g.lineWidth = 6; g.shadowColor = C.y; g.shadowBlur = 16; g.beginPath(); g.ellipse(x, y, h * .3, h * .065, 0, 0, 7); g.stroke(); g.shadowBlur = 0;
+  g.setLineDash([10, 10]); g.lineDashOffset = -t * 60; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, h * .4, h * .088, 0, 0, 7); g.stroke(); g.setLineDash([]);
+  drawPlayer(g, x, y, h, d, { view: 'back', arms, bob: Math.sin(t * 2) * .6 });
   g.restore();
 }
-const GOAL = { x: px(.5), y: P.y + 36 };
-
-// ---------- scenes ----------
-function sceneHook(t) {
-  pop(t, at(0, 0.0), () => {
-    text('5', W / 2, 860, { w: 700, s: 520, c: C.red, align: 'center' });
-    text('goals', W / 2, 960, { w: 600, s: 64, align: 'center' });
-  }, { cx: W / 2, cy: 700 });
-  pop(t, at(0, 1.32), () => pill('Arsenal 4–1 Spurs · Nov 2025', W / 2, 1090, { bg: C.chalk, align: 'center' }), { cx: W / 2, cy: 1120 });
-  pop(t, at(0, 1.55), () => pill('Spurs 1–4 Arsenal · Feb 2026', W / 2, 1180, { bg: C.chalk, align: 'center' }), { cx: W / 2, cy: 1210 });
-  pop(t, at(0, 2.45), () => {
-    font(700, 34); const label = 'Spurs v Arsenal · Sun 6 Dec'; const tw = g.measureText(label).width + 52;
-    g.save(); g.setLineDash([10, 8]); g.strokeStyle = C.gold; g.lineWidth = 4; rr(W / 2 - tw / 2, 1270, tw, 64, 32); g.stroke(); g.restore();
-    text(label, W / 2, 1303, { w: 700, s: 34, c: C.gold, align: 'center', base: 'middle' });
-  }, { cx: W / 2, cy: 1300 });
-  const q = p(t, at(0, 3.67), .4);
-  if (q > 0) { const pulse = 1 + .08 * Math.sin((t - at(0, 3.67)) * 9) * (1 - q); text('?', W / 2, 1520, { w: 700, s: 160 * pulse, c: C.gold, align: 'center', a: eOut(q) }); }
-}
-
-function matchCard(t, s, y, date, score, balls, ballCues) {
-  pop(t, s, () => {
-    g.fillStyle = C.slate; rr(90, y, 900, 230, 30); g.fill();
-    text(date, 130, y + 62, { w: 600, s: 30, c: C.grey });
-    text(score, 130, y + 140, { w: 700, s: 58 });
-    for (let i = 0; i < balls; i++) {
-      const k = p(t, ballCues[i], .25);
-      if (k > 0) { g.save(); const bx = 160 + i * 74, by = y + 190; g.translate(bx, by); g.scale(eBack(k), eBack(k)); ball(0, 0, 26); g.restore(); }
-    }
-  }, { cx: 540, cy: y + 115 });
-}
-function sceneRecord(t) {
-  pop(t, at(1, 0) - .1, () => ezeCard(90, 210, 900, 300), { cx: 540, cy: 360 });
-  matchCard(t, at(1, 0.15), 560, '23 Nov 2025 · Emirates', 'Arsenal 4–1 Tottenham', 3, [at(1, 2.2), at(1, 2.45), at(1, 2.7)]);
-  pop(t, at(1, 4.09), () => pill('First Arsenal hat-trick v Spurs since 1978', 380, 755, { s: 28, h: 56 }), { cx: 700, cy: 780 });
-  matchCard(t, at(1, 7.9), 860, '22 Feb 2026 · Tottenham Hotspur Stadium', 'Tottenham 1–4 Arsenal', 2, [at(1, 10.9), at(1, 11.2)]);
-  pop(t, at(1, 12.47), () => {
-    const n = Math.round(lerp(0, 5, eOut(p(t, at(1, 12.47), .8))));
-    text(String(n), 140, 1440, { w: 700, s: 300, c: C.red });
-    text('goals v Spurs', 360, 1290, { w: 700, s: 52 });
-    text('in one season', 360, 1352, { w: 700, s: 52 });
-    text('An Arsenal first', 360, 1420, { w: 600, s: 36, c: C.gold });
-  }, { cx: 400, cy: 1300 });
-}
-
-function chipRow(t, s, y, hi = -1, hiK = 0) {
-  const mins = ["41'", "46'", "76'", "32'", "61'"];
-  for (let i = 0; i < 5; i++) {
-    pop(t, s + i * .08, () => {
-      const x = 105 + i * 178; const on = hi >= 0 && TL.notSet.includes(i);
-      g.fillStyle = on ? (hiK > 0 ? C.gold : C.slate2) : C.slate2;
-      if (hi >= 0 && !on) g.globalAlpha *= lerp(1, .4, hiK);
-      rr(x, y, 160, 70, 35); g.fill();
-      text(mins[i], x + 80, y + 37, { w: 700, s: 34, c: on && hiK > 0 ? C.ink : C.chalk, align: 'center', base: 'middle' });
-    }, { cx: 185 + i * 178, cy: y + 35 });
-  }
-  text('Nov 2025', 105, y - 18, { w: 600, s: 24, c: C.grey, a: p(t, s, .3) });
-  text('Feb 2026', 105 + 3 * 178, y - 18, { w: 600, s: 24, c: C.grey, a: p(t, s, .3) });
-}
-
-function sceneGoals(t) {
-  const b = 2;
-  pitch(1);
-  text('Schematic — not exact positions', P.x + 10, P.y + P.h + 44, { w: 500, s: 24, c: C.grey });
-  // intro: when he scores
-  const introEnd = at(b, 6.4);
-  if (t < introEnd + .3) {
-    const fa = 1 - p(t, introEnd, .3);
-    g.save(); g.globalAlpha *= fa;
-    g.fillStyle = 'rgba(20,22,27,0.55)'; rr(P.x, P.y, P.w, P.h, 40); g.fill();
-    chipRow(t, at(b, 0.1), 760, at(b, 4.7) <= t ? 1 : -1, eOut(p(t, at(b, 4.7), .4)));
-    if (t > at(b, 4.7)) { text('When?', W / 2, 1020, { w: 700, s: 120, c: C.gold, align: 'center', a: eOut(p(t, at(b, 4.7), .4)) }); }
-    g.restore();
-  }
-  // ---- goal 1 (41', Nov): half-clearance -> Rice first time -> Eze between Palhinha & Bentancur
-  const s1 = at(b, 6.54), e1 = at(b, 14.6);
-  if (t > s1 - .1 && t < e1 + .3) {
-    g.save(); g.globalAlpha *= p(t, s1 - .1, .3) * (1 - p(t, e1, .3));
-    pill("Goal 1 · 41' · Nov 2025", P.x + 40, P.y + P.h - 110, { bg: C.chalk, s: 28, h: 54 });
-    const pal = [px(.40), py(.52)], ben = [px(.62), py(.50)], vdv = [px(.48), py(.26)];
-    token(px(.25), py(.30), { c: C.grey, a: .7 }); token(px(.72), py(.28), { c: C.grey, a: .7 }); token(px(.80), py(.55), { c: C.grey, a: .7 });
-    const nm = p(t, at(b, 12.6), .4);
-    token(...pal, { c: C.grey, label: 'PALHINHA', labelA: nm }); token(...ben, { c: C.grey, label: 'BENTANCUR', labelA: nm });
-    token(...vdv, { c: C.grey, label: 'VAN DE VEN', labelA: p(t, at(b, 13.6), .3) });
-    const rice = [px(.55), py(.78)];
-    // half-clearance: ball from box edge to Rice
-    const kc = eInOut(p(t, at(b, 7.51), .9));
-    let bxy = [lerp(px(.5), rice[0], kc), lerp(py(.25), rice[1], kc)];
-    arrow(px(.5), py(.25), rice[0], rice[1], kc, { c: C.dim, dash: true, w: 5, head: false });
-    token(...rice, { label: 'RICE', num: '41' });
-    // Rice first-time pass to Eze
-    const eze0 = [px(.32), py(.70)];
-    const kp = eInOut(p(t, at(b, 8.9), .6));
-    arrow(rice[0], rice[1], eze0[0], eze0[1] - 10, kp, { dash: true });
-    if (kp > 0) bxy = [lerp(rice[0], eze0[0], kp), lerp(rice[1], eze0[1], kp)];
-    // gap between Palhinha and Bentancur
-    const kg = eOut(p(t, at(b, 11.2), .4));
-    if (kg > 0) { g.save(); g.globalAlpha *= .28 * kg; g.fillStyle = C.gold; rr(pal[0] + 40, pal[1] - 70, ben[0] - pal[0] - 80, 140, 30); g.fill(); g.restore(); }
-    // Eze carry through the gap then shot
-    const kr = eInOut(p(t, at(b, 10.6), 2.2));
-    const ezeEnd = [px(.50), py(.33)];
-    const ezePos = kr < .5 ? [lerp(eze0[0], px(.51), kr * 2), lerp(eze0[1], py(.51), kr * 2)] : [lerp(px(.51), ezeEnd[0], (kr - .5) * 2), lerp(py(.51), ezeEnd[1], (kr - .5) * 2)];
-    if (kr > 0) { arrow(eze0[0], eze0[1], px(.51), py(.51), clamp(kr * 2), { c: C.red, head: kr < .5 }); if (kr > .5) arrow(px(.51), py(.51), ezeEnd[0], ezeEnd[1], (kr - .5) * 2, { c: C.red }); bxy = ezePos; }
-    const ks = eOut(p(t, at(b, 13.4), .45));
-    if (ks > 0) { arrow(ezeEnd[0], ezeEnd[1], px(.47), py(.29), clamp(ks * 3), { c: C.chalk, w: 5, head: false }); if (ks > .33) arrow(px(.47), py(.29), GOAL.x - 40, GOAL.y + 6, (ks - .33) / .67, { c: C.chalk, w: 5 }); bxy = ks < .33 ? [lerp(ezeEnd[0], px(.47), ks * 3), lerp(ezeEnd[1], py(.29), ks * 3)] : [lerp(px(.47), GOAL.x - 40, (ks - .33) / .67), lerp(py(.29), GOAL.y + 6, (ks - .33) / .67)]; }
-    token(...ezePos, { label: 'EZE', num: '10', ring: kp > 0 && kr === 0 ? .4 : 0 });
-    ball(bxy[0] + 22, bxy[1] - 22, 13);
-    g.restore();
-  }
-  // ---- goal 2 (46', Nov): 35 s after half-time, Spurs not settled, Timber pass
-  const s2 = at(b, 14.94), e2 = at(b, 19.4);
-  if (t > s2 - .1 && t < e2 + .3) {
-    g.save(); g.globalAlpha *= p(t, s2 - .1, .3) * (1 - p(t, e2, .3));
-    pill("Goal 2 · 46' · Nov 2025", P.x + 40, P.y + P.h - 110, { bg: C.chalk, s: 28, h: 54 });
-    pop(t, at(b, 15.6), () => pill('35 s after half-time', px(.68), P.y + 60, { s: 30, h: 58, align: 'center', bg: C.gold }), { cx: 700, cy: P.y + 90 });
-    // spurs drifting into shape, still not set
-    const settle = eOut(p(t, s2, 4.2));
-    const home = [[.28, .30], [.45, .27], [.62, .28], [.78, .33], [.38, .48], [.62, .50]];
-    const off = [[-.10, .14], [.06, .18], [-.04, .2], [.08, .16], [-.12, .1], [.1, .12]];
-    home.forEach((h, i) => token(px(h[0] + off[i][0] * (1 - settle)), py(h[1] + off[i][1] * (1 - settle)), { c: C.grey, a: .8 }));
-    const timber = [px(.82), py(.62)], eze = [px(.42), py(.36)];
-    token(...timber, { label: 'TIMBER', num: '12' });
-    const kp = eInOut(p(t, at(b, 16.0), .7));
-    arrow(timber[0], timber[1], eze[0] + 30, eze[1] + 20, kp, { dash: true });
-    token(...eze, { label: 'EZE', num: '10' });
-    const ks = eOut(p(t, at(b, 17.0), .4));
-    arrow(eze[0], eze[1], GOAL.x + 55, GOAL.y + 8, ks, { c: C.chalk, w: 5 });
-    if (t > at(b, 17.95)) text("Spurs haven't settled", W / 2, P.y + P.h - 170, { w: 700, s: 44, c: C.gold, align: 'center', a: eOut(p(t, at(b, 17.95), .3)) });
-    g.restore();
-  }
-  // ---- goal 5 (61', Feb): Eze wins it back, Saka shot saved, Eze follows in
-  const s3 = at(b, 19.66);
-  if (t > s3 - .1) {
-    g.save(); g.globalAlpha *= p(t, s3 - .1, .3);
-    pill("Goal 5 · 61' · Feb 2026", P.x + 40, P.y + P.h - 110, { bg: C.chalk, s: 28, h: 54 });
-    token(px(.30), py(.30), { c: C.grey, a: .7 }); token(px(.50), py(.27), { c: C.grey, a: .7 }); token(px(.70), py(.31), { c: C.grey, a: .7 });
-    const gk = [GOAL.x + 20, GOAL.y + 70];
-    token(...gk, { c: C.grey, label: 'GK', labelA: 0 });
-    const opp = [px(.46), py(.58)];
-    token(...opp, { c: C.grey, a: .8 });
-    const ezeA = [px(.40), py(.60)], saka = [px(.74), py(.42)];
-    const kw = p(t, at(b, 20.3), .4);
-    const kpass = eInOut(p(t, at(b, 21.0), .6));
-    arrow(ezeA[0], ezeA[1], saka[0], saka[1], kpass, { dash: true });
-    token(...saka, { label: 'SAKA', num: '7' });
-    const kshot = eOut(p(t, at(b, 22.41), .35));
-    arrow(saka[0], saka[1], gk[0] + 10, gk[1] + 20, kshot, { c: C.chalk, w: 5 });
-    const ksave = p(t, at(b, 22.9), .2);
-    if (ksave > 0) { g.save(); g.globalAlpha *= (1 - ksave) * .9; g.beginPath(); g.arc(gk[0], gk[1], 40 + ksave * 40, 0, Math.PI * 2); g.strokeStyle = C.chalk; g.lineWidth = 5; g.stroke(); g.restore(); }
-    const reb = [px(.43), py(.22)];
-    const krb = eOut(p(t, at(b, 23.1), .5));
-    if (krb > 0) arrow(gk[0], gk[1] + 20, reb[0], reb[1] + 20, krb, { c: C.dim, w: 5, head: false });
-    const krun = eInOut(p(t, at(b, 24.08), .9));
-    const ezeB = [lerp(ezeA[0], reb[0], krun), lerp(ezeA[1], reb[1] + 40, krun)];
-    if (krun > 0) arrow(ezeA[0], ezeA[1], reb[0], reb[1] + 40, krun, { c: C.red });
-    token(...ezeB, { label: 'EZE', num: '10', ring: kw > 0 && kw < 1 ? kw : 0 });
-    const kfin = eOut(p(t, at(b, 25.5), .3));
-    if (kfin > 0) { arrow(reb[0], reb[1] + 40, GOAL.x - 30, GOAL.y + 6, kfin, { c: C.chalk, w: 5 }); }
-    if (kfin > 0) pop(t, at(b, 25.57), () => text('EZE', W / 2, P.y + P.h * .62, { w: 700, s: 150, c: C.red, align: 'center' }), { cx: W / 2, cy: P.y + P.h * .58 });
-    if (t < at(b, 20.4)) text('Wins it back', ezeA[0], ezeA[1] + 110, { w: 700, s: 36, c: C.gold, align: 'center', a: p(t, at(b, 19.8), .3) });
-    g.restore();
-  }
-}
-
-function sceneRead(t) {
-  const b = 3;
-  text('All five goals', 105, 420, { w: 700, s: 56, a: p(t, at(b, 0) - .1, .3) });
-  chipRow(t, at(b, 0), 520, 1, eOut(p(t, at(b, 0.9), .4)));
-  const labels = ['Loose ball', 'Just after the restart', '', '', 'Turnover'];
-  const ys = [640, 700, 0, 0, 760];
-  [0, 1, 4].forEach((i, j) => pop(t, at(b, 3.69) + j * .45, () => {
-    text('→ ' + labels[i], 105, ys[i] + 60, { w: 600, s: 40, c: C.chalk });
-    text(["41'", "46'", '', '', "61'"][i], 975, ys[i] + 60, { w: 700, s: 40, c: C.gold, align: 'right' });
-  }, { cx: 300, cy: ys[i] + 50 }));
-  pop(t, at(b, 0.9), () => {
-    text('3/5', 105, 1150, { w: 700, s: 230, c: C.red });
-    text('Spurs not set', 520, 1080, { w: 700, s: 52 });
-  }, { cx: 300, cy: 1080 });
-  pop(t, at(b, 6.61), () => pill('MY READ', 105, 1260, { bg: C.gold }), { cx: 200, cy: 1290 });
-  // half a second: ring filling
-  const k = p(t, at(b, 8.26), .9);
-  if (k > 0) {
-    const cx = 760, cy = 1320;
-    g.save(); g.globalAlpha *= clamp(k * 3);
-    g.beginPath(); g.arc(cx, cy, 120, 0, Math.PI * 2); g.strokeStyle = C.slate2; g.lineWidth = 18; g.stroke();
-    g.beginPath(); g.arc(cx, cy, 120, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * eOut(k)); g.strokeStyle = C.gold; g.stroke();
-    text('0.5 s', cx, cy + 4, { w: 700, s: 60, align: 'center', base: 'middle' });
-    g.restore();
-    text('Nobody on him', 105, 1400, { w: 600, s: 44, a: eOut(k) });
-  }
-}
-
-function sceneSunday(t) {
-  const b = 4;
-  pop(t, at(b, 0) - .1, () => {
-    text('Sunday', 105, 380, { w: 700, s: 110 });
-    text('Tottenham v Arsenal · 6 Dec', 108, 450, { w: 600, s: 40, c: C.grey });
-  }, { cx: 300, cy: 380 });
-  [['SAKA', '7', 210], ['ZUBIMENDI', '36', 420]].forEach(([n, num, x], i) => pop(t, at(b, 1.99) + i * .55, (k) => {
-    token(x, 640, { c: C.grey, num, label: n, r: 54 });
-    const ks = eOut(p(t, at(b, 2.2) + i * .55, .3));
-    g.save(); g.strokeStyle = C.red; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 60, 700); g.lineTo(x - 60 + 120 * ks, 580); g.stroke(); g.restore();
-  }, { cx: x, cy: 640 }));
-  pop(t, at(b, 2.6), () => pill('OUT', 600, 610, { bg: C.red, fg: '#fff' }), { cx: 650, cy: 640 });
-  pop(t, at(b, 4.52), () => {
-    g.fillStyle = C.slate; rr(90, 820, 900, 250, 30); g.fill();
-    text('De Zerbi’s Spurs', 130, 890, { w: 700, s: 48 });
-    text('5+ changes in each of their', 130, 960, { w: 600, s: 40, c: C.chalk });
-    text('last 3 league games', 130, 1015, { w: 600, s: 40, c: C.chalk });
-    text('Source: The Analyst', 130, 1052, { w: 500, s: 22, c: C.grey });
-  }, { cx: 540, cy: 945 });
-  pop(t, at(b, 8.71), () => ezeCard(90, 1130, 900, 260, { sub: 'Slower start to the season' }), { cx: 540, cy: 1260 });
-  pop(t, at(b, 11.33), () => pill("Scored at Brentford · Tue · 29'", 90, 1420, { bg: C.gold }), { cx: 400, cy: 1450 });
-}
-
-function sceneFinal(t) {
-  const b = 5;
-  const words = ['Jamais', 'deux', 'sans', 'trois'];
-  const wc = [1.55, 2.15, 2.6, 3.05];
-  const out = p(t, at(b, 5.9), .35);
-  if (out < 1) {
-    g.save(); g.globalAlpha *= 1 - out;
-    text('In France we say…', 105, 520, { w: 600, s: 44, c: C.grey, a: p(t, at(b, .4), .3) });
-    words.forEach((w, i) => pop(t, at(b, wc[i]), () => text(w, 105, 700 + i * 170, { w: 700, s: 160, c: i === 3 ? C.red : C.chalk }), { cx: 300, cy: 650 + i * 170 }));
-    pop(t, at(b, 4.08), () => text('Never two without three.', 108, 1430, { w: 600, s: 52, c: C.gold }), { cx: 400, cy: 1410 });
-    g.restore();
-  }
-  const s2 = at(b, 6.11);
-  if (t > s2 && t < at(b, 15.1)) {
-    g.save(); g.globalAlpha *= p(t, s2, .3) * (1 - p(t, at(b, 14.9), .3));
-    pill('MY READ', 105, 330, { bg: C.gold });
-    // mini board: Spurs press high, lose it in midfield, Arsenal go
-    const bx = 90, by = 450, bw = 900, bh = 560;
-    g.fillStyle = C.slate; rr(bx, by, bw, bh, 30); g.fill();
-    g.strokeStyle = 'rgba(233,228,216,0.3)'; g.lineWidth = 3; g.beginPath(); g.moveTo(bx, by + bh / 2); g.lineTo(bx + bw, by + bh / 2); g.stroke();
-    const kp = eOut(p(t, at(b, 7.12), .8));
-    [[.3, .62], [.5, .66], [.7, .62]].forEach(([fx, fy]) => { const x = bx + fx * bw, y0 = by + (fy - .2) * bh, y1 = by + fy * bh; arrow(x, y0, x, y1, kp, { c: C.grey, w: 6 }); token(x, lerp(y0, y1, kp), { c: C.grey, r: 26 }); });
-    const kt = p(t, at(b, 8.6), .4);
-    if (kt > 0) { token(bx + .5 * bw, by + .5 * bh, { num: '10', ring: kt, r: 30 }); text('Turnover', bx + .5 * bw + 60, by + .5 * bh - 40, { w: 700, s: 36, c: C.gold, a: kt }); }
-    const kg = eInOut(p(t, at(b, 10.0), .7));
-    arrow(bx + .5 * bw, by + .5 * bh - 40, bx + .5 * bw, by + 40, kg, { c: C.red, w: 8 });
-    // 5 balls + a sixth?
-    const kb = p(t, at(b, 11.02), .3);
-    if (kb > 0) { for (let i = 0; i < 5; i++) ball(150 + i * 92, 1120, 32, { a: kb }); pop(t, at(b, 11.3), () => ball(150 + 5 * 92, 1120, 32, { c: C.gold, outline: true }), { cx: 610, cy: 1120 }); text('?', 150 + 5 * 92, 1132, { w: 700, s: 40, c: C.gold, align: 'center', a: p(t, at(b, 11.4), .3) }); }
-    pop(t, at(b, 12.43), () => pill('Watch the seconds after every turnover', 90, 1210, { bg: C.chalk, s: 32 }), { cx: 540, cy: 1240 });
-    g.restore();
-  }
-  const s3 = at(b, 15.28);
-  if (t > s3 - .1) {
-    pop(t, s3, () => {
-      text('Does he score', W / 2, 760, { w: 700, s: 104, align: 'center' });
-      text('on Sunday?', W / 2, 880, { w: 700, s: 104, c: C.red, align: 'center' });
-    }, { cx: W / 2, cy: 800 });
-    pop(t, at(b, 16.77), () => {
-      g.fillStyle = C.gold; rr(W / 2 - 170, 980, 340, 110, 55); g.fill();
-      g.beginPath(); g.moveTo(W / 2 - 60, 1085); g.lineTo(W / 2 - 90, 1125); g.lineTo(W / 2 - 20, 1088); g.fill();
-      text('Tell me', W / 2, 1037, { w: 700, s: 48, c: C.ink, align: 'center', base: 'middle' });
-    }, { cx: W / 2, cy: 1035 });
-    pop(t, at(b, 17.6), () => {
-      text('Tottenham v Arsenal · Sun 6 Dec', W / 2, 1260, { w: 600, s: 38, c: C.grey, align: 'center' });
-      text('Stats at time of writing · 4 Dec 2026 · sources in description', W / 2, 1320, { w: 500, s: 24, c: C.grey, align: 'center' });
-    }, { cx: W / 2, cy: 1290 });
-  }
-}
-
-const SCENES = [
-  { from: 0, fn: sceneHook },
-  { from: TL.scene[1], fn: sceneRecord },
-  { from: TL.scene[2], fn: sceneGoals, wipe: 'circle', wipeAt: [W / 2 - 390, 380] },
-  { from: TL.scene[3], fn: sceneRead },
-  { from: TL.scene[4], fn: sceneSunday },
-  { from: TL.scene[5], fn: sceneFinal },
-];
-
-// ---------- chrome: background, header, captions ----------
-function background() {
-  g.fillStyle = C.ink; g.fillRect(0, 0, W, H);
-  const r = g.createRadialGradient(W / 2, 700, 100, W / 2, 900, 1300);
-  r.addColorStop(0, 'rgba(40,46,56,0.55)'); r.addColorStop(1, 'rgba(20,22,27,0)');
-  g.fillStyle = r; g.fillRect(0, 0, W, H);
-}
-function header(t) {
-  g.fillStyle = C.red; rr(90, 104, 10, 46, 5); g.fill();
-  text('NORTH LONDON DERBY · PREVIEW', 120, 139, { w: 700, s: 30, ls: 2 });
-}
-function captions(t) {
-  const seg = TL.captions.find(c => t >= c.s && t <= c.e + 0.25);
-  if (!seg) return;
-  const words = seg.text.split(' ');
-  const k = clamp((t - seg.s) / Math.max(.3, seg.e - seg.s));
-  const shown = Math.ceil(k * words.length + 0.001);
-  font(700, 52);
-  const lines = []; let line = [];
-  words.forEach(w => { const test = [...line, w].join(' '); if (g.measureText(test).width > 900 && line.length) { lines.push(line); line = [w]; } else line.push(w); });
-  lines.push(line);
-  const lh = 70, y0 = 1660 - (lines.length - 1) * lh / 2;
-  const fadeIn = p(t, seg.s - .05, .15);
-  let idx = 0;
-  lines.forEach((ln, li) => {
-    const full = ln.join(' '); let x = W / 2 - g.measureText(full).width / 2;
-    ln.forEach(w => {
-      const on = idx < shown; idx++;
-      text(w, x, y0 + li * lh, { w: 700, s: 52, c: on ? C.chalk : 'rgba(233,228,216,0.28)', a: fadeIn });
-      font(700, 52); x += g.measureText(w + ' ').width;
+function recordPage(g, t) {
+  boardBg(g, t);
+  txt(g, 'EZE v SPURS', 120, 150, '600 24px Barlow', C.y, { ls: 4 });
+  reveal(g, (t - 5.5) / .5, 110, 160, 900, 90, () => txt(g, 'Five goals in two derbies', 120, 222, '700 60px Quicksand', C.chalk));
+  const row = (y, t0, date, score, mins, note, n) => {
+    reveal(g, (t - t0) / .45, 110, y - 50, 900, 120, () => {
+      g.fillStyle = 'rgba(8,12,14,.9)'; g.fillRect(120, y - 48, 820, 116); g.fillStyle = C.y; g.fillRect(120, y - 48, 8, 116);
+      txt(g, date, 152, y - 12, '600 22px Barlow', C.grey, { ls: 3 }); txt(g, score, 152, y + 34, '700 38px Quicksand', C.chalk);
     });
-  });
+    mins.forEach((m, i) => { const bx = 640 + i * 96; ballSlot(g, bx, y + 2, 26, t0 + .35 + i * .22, t); if (t > t0 + .45 + i * .22) txt(g, m, bx, y + 54, '600 22px Barlow', C.y, { align: 'center', ls: 1 }); });
+    if (note) reveal(g, (t - note[0]) / .5, 140, y + 70, 820, 50, () => { txt(g, note[1], 152, y + 104, '600 28px Quicksand', C.chalk); g.fillStyle = C.y; g.fillRect(152, y + 114, g.measureText(note[1]).width * ease((t - note[0] - .3) / .5), 5); });
+  };
+  row(350, 5.6, '23 NOV 2025 · PREMIER LEAGUE', 'Arsenal 4–1 Spurs', ["41'", "46'", "76'"], [9.55, 'Hat-trick · first by an Arsenal player v Spurs since 1978']);
+  row(590, 13.3, '22 FEB 2026 · PREMIER LEAGUE', 'Spurs 1–4 Arsenal', ["32'", "61'"], null);
+  if (t > 17.9) {
+    const k = back((t - 17.9) / .4); g.save(); g.translate(250, 880); g.scale(k, k); txt(g, '5', 0, 0, '800 italic 190px Barlow', C.y, { align: 'center', base: 'middle' }); g.restore();
+    reveal(g, (t - 18.2) / .5, 340, 800, 700, 160, () => { txt(g, 'v Spurs in one season', 360, 868, '700 44px Quicksand', C.chalk); txt(g, 'NO ARSENAL PLAYER HAD DONE IT', 362, 912, '600 24px Barlow', C.y, { ls: 3 }); });
+    circleMark(g, 250, 880, 105, 95, (t - 18.7) / .6);
+  }
+  figureCard(g, 1440, 880, 600, PL.eze, t, t > 18 ? 'up' : 'hips', 5.9);
+  txt(g, 'Sources: Premier League, Al Jazeera, Arsenal.com', 120, 1040, '500 20px Quicksand', 'rgba(244,241,232,.45)');
 }
-
-function frame(t) {
-  background();
-  header(t);
-  // which scene(s)
-  let i = SCENES.length - 1; while (i > 0 && t < SCENES[i].from) i--;
-  const cur = SCENES[i], prev = SCENES[i - 1];
-  const tr = cur.wipe === 'circle' ? .55 : .35;
-  const k = i > 0 ? p(t, cur.from, tr) : 1;
-  if (k < 1 && prev) {
-    if (cur.wipe === 'circle') {
-      prev.fn(t);
-      g.save(); const [cx, cy] = cur.wipeAt; g.beginPath(); g.arc(cx, cy, eInOut(k) * 2300, 0, Math.PI * 2); g.clip();
-      background(); header(t); cur.fn(t); g.restore();
-    } else { // speed push
-      const e = eInOut(k);
-      g.save(); g.translate(-W * e, 0); g.globalAlpha = 1 - e; prev.fn(t); g.restore();
-      g.save(); g.translate(W * (1 - e), 0); g.globalAlpha = e; cur.fn(t); g.restore();
+function whenPage(g, t) {
+  boardBg(g, t);
+  txt(g, 'ALL FIVE', 120, 150, '600 24px Barlow', C.y, { ls: 4 });
+  reveal(g, (t - 22.7) / .5, 110, 160, 1200, 90, () => txt(g, 'Look at when he scores', 120, 222, '700 60px Quicksand', C.chalk));
+  const x0 = 200, x1 = 1720, mx = m => lerp(x0, x1, m / 90);
+  const bar = (y, t0, name, goals) => {
+    reveal(g, (t - t0) / .6, x0 - 90, y - 70, 1700, 150, () => {
+      txt(g, name, x0, y - 40, '600 24px Barlow', C.grey, { ls: 3 });
+      g.strokeStyle = 'rgba(244,241,232,.5)'; g.lineWidth = 4; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke();
+      for (const m of [0, 15, 30, 45, 60, 75, 90]) { g.lineWidth = m === 45 ? 4 : 2; g.beginPath(); g.moveTo(mx(m), y - (m === 45 ? 18 : 9)); g.lineTo(mx(m), y + (m === 45 ? 18 : 9)); g.stroke(); txt(g, m === 45 ? 'HT' : m + "'", mx(m), y + 46, '600 20px Barlow', m === 45 ? C.chalk : 'rgba(244,241,232,.45)', { align: 'center', ls: 2 }); }
+    });
+    goals.forEach(([m, k0], i) => { const tt = t0 + .5 + i * .3; ballSlot(g, mx(m), y - 2, 22, tt, t); if (t > tt) txt(g, m + "'", mx(m), y - 40, '800 italic 34px Barlow', t > 27.4 ? C.y : C.chalk, { align: 'center' }); });
+  };
+  bar(430, 22.9, 'ARSENAL 4–1 SPURS · 23 NOV 2025', [[41], [46], [76]]);
+  bar(700, 23.7, 'SPURS 1–4 ARSENAL · 22 FEB 2026', [[32], [61]]);
+  circleMark(g, mx(46), 410, 54, 58, (t - 27.5) / .5); circleMark(g, mx(41), 410, 48, 56, (t - 27.7) / .5); circleMark(g, mx(61), 680, 52, 58, (t - 27.9) / .5);
+  if (t > 25.2) reveal(g, (t - 25.2) / .5, 110, 860, 1000, 80, () => txt(g, 'The finishing? Lovely. That’s not the point.', 120, 910, '600 34px Quicksand', 'rgba(244,241,232,.75)'));
+}
+function readPage(g, t) {
+  // flatten the broadcast picture into the board, then mark where Spurs weren't set
+  const spec = { home: 'ars', map: [[49.0, 0], [60.4, 0.001]], players: [], ball: () => ({ X: 34, Y: 52.5, Z: 0 }), cam: () => mainCam(80, 32, 1500, 95, 40), flat: t => eio((t - 49.55) / 1.6) };
+  CAM = spec.cam(); FL = spec.flat(t);
+  const a = L1.getContext('2d'); drawPitch(a, 'ars'); drawGoal(a, 105, 1); drawGoal(a, 0, -1);
+  g.drawImage(L1, 0, 0);
+  if (FL > 0) { g.save(); g.globalAlpha = FL * .82; boardBg(g, t); g.restore(); g.save(); g.globalAlpha = FL; g.strokeStyle = 'rgba(244,241,232,.7)'; g.lineWidth = 3;
+    const ln = pts => { path3(g, pts, false); g.stroke(); };
+    ln([[0, 0], [68, 0], [68, 105], [0, 105], [0, 0]]); ln([[0, 52.5], [68, 52.5]]); ln(arcPts(34, 52.5, 9.15, 0, 7, 64));
+    for (const [gy, s] of [[0, 1], [105, -1]]) { ln([[13.84, gy], [13.84, gy + s * 16.5], [54.16, gy + s * 16.5], [54.16, gy]]); ln([[24.84, gy], [24.84, gy + s * 5.5], [43.16, gy + s * 5.5], [43.16, gy]]); }
+    g.restore(); }
+  const spots = [[32.5, 87, "41'", 'LOOSE BALL', 53.1, 50.6], [28.7, 87.4, "46'", 'RESTART', 53.9, 51.0], [33.2, 99.3, "61'", 'TURNOVER', 54.7, 51.4]];
+  if (FL >= .99) {
+    for (const [X, Y, m, tag, tt, t0] of spots) {
+      const q = P(X, Y); const k = back((t - t0) / .35); if (k <= 0) continue;
+      g.save(); g.translate(q.x, q.y); g.scale(k, k); g.strokeStyle = C.y; g.lineWidth = 5; g.shadowColor = C.y; g.shadowBlur = 14; g.beginPath(); g.arc(0, 0, 30, 0, 7); g.stroke(); g.shadowBlur = 0; football(g, 0, 0, 16, .2); g.restore();
     }
-  } else cur.fn(t);
-  captions(t);
-  // end fade
-  const fo = p(t, TL.duration - .6, .6);
-  if (fo > 0) { g.fillStyle = `rgba(20,22,27,${fo})`; g.fillRect(0, 0, W, H); }
+    // tags (placed in the empty half so they never cover the markers)
+    const order = spots.map((s, i) => [P(s[0], s[1]).y, i]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    spots.forEach(([X, Y, m, tag, tt], i) => { const q = P(X, Y); const ly = 300 + order.indexOf(i) * 125; if (t > tt) { label(g, 700, ly, tag, `GOAL ${m}`, C.y, t - tt); marker(g, [{ x: 1000 + 0 * i, y: ly + 46 }, { x: q.x - 34, y: q.y }], (t - tt - .15) / .4, C.y, { w: 4, arrow: false }); } });
+    if (t > 49.9) { label(g, 240, 110, '3 of 5', "SPURS WEREN'T SET", C.y, t - 49.9); }
+    if (t > 55.9) {
+      const k = clamp((t - 55.9) / .4); g.save(); g.globalAlpha = k; g.fillStyle = 'rgba(8,12,14,.92)'; g.fillRect(240, 800, 760, 150); g.fillStyle = C.red; g.fillRect(240, 800, 8, 150);
+      txt(g, 'OUR READ', 272, 842, '600 22px Barlow', C.red, { ls: 4 }); txt(g, 'Half a second.', 272, 896, '700 48px Quicksand', C.chalk); txt(g, "Nobody's picked him up.", 272, 934, '600 28px Quicksand', 'rgba(244,241,232,.75)'); g.restore();
+      for (const [X, Y] of spots) { const q = P(X, Y); g.save(); g.strokeStyle = C.y; g.globalAlpha = .5 + .5 * Math.sin((t - 55.9) * 5); g.lineWidth = 3; g.beginPath(); g.arc(q.x, q.y, 48 + 8 * Math.sin((t - 55.9) * 5), 0, 7); g.stroke(); g.restore(); }
+    }
+    txt(g, 'Positions approximate · from match reports', 1680, 1040, '500 20px Quicksand', 'rgba(244,241,232,.45)', { align: 'right' });
+  }
+  return FL < .99;
+}
+function sundayPage(g, t) {
+  boardBg(g, t);
+  txt(g, 'SUNDAY · 6 DEC', 120, 150, '600 24px Barlow', C.y, { ls: 4 });
+  reveal(g, (t - 60.5) / .5, 110, 160, 1100, 90, () => txt(g, 'Tottenham v Arsenal', 120, 222, '700 60px Quicksand', C.chalk));
+  const row = (y, t0, col, head, note) => reveal(g, (t - t0) / .45, 110, y - 6, 1000, 110, () => { g.fillStyle = 'rgba(8,12,14,.9)'; g.fillRect(120, y, 900, 96); g.fillStyle = col; g.fillRect(120, y, 8, 96); txt(g, head, 152, y + 46, '700 36px Quicksand', C.chalk); txt(g, note, 152, y + 80, '600 21px Barlow', C.grey, { ls: 2 }); });
+  const pill = (x, y, t0, s, col) => { const k = back((t - t0) / .35); if (k <= 0) return; g.save(); g.translate(x, y); g.scale(k, k); g.fillStyle = col; g.beginPath(); g.roundRect(-58, -24, 116, 48, 24); g.fill(); txt(g, s, 0, 2, '800 italic 32px Barlow', '#0C1411', { align: 'center', base: 'middle' }); g.restore(); };
+  row(300, 62.3, C.red, 'Saka', 'INJURED'); pill(930, 348, 62.6, 'OUT', C.red);
+  row(412, 63.0, C.red, 'Zubimendi', 'INJURED'); pill(930, 460, 63.3, 'OUT', C.red);
+  row(524, 65.0, C.cy, 'De Zerbi rotates', 'CHANGES IN EACH OF HIS LAST 3 LEAGUE GAMES · THE ANALYST');
+  if (t > 66.4) { const k = back((t - 66.4) / .4); g.save(); g.translate(930, 572); g.scale(k, k); txt(g, '5+', 0, 0, '800 italic 92px Barlow', C.cy, { align: 'center', base: 'middle' }); g.restore(); }
+  row(636, 69.2, C.y, 'Eze · a slower start', 'BUT HE SCORED ON TUESDAY');
+  if (t > 71.8) { ballSlot(g, 880, 684, 26, 71.8, t); reveal(g, (t - 72.0) / .4, 912, 660, 300, 60, () => txt(g, "Brentford 1–1 · 29'", 918, 696, '700 30px Quicksand', C.y)); }
+  figureCard(g, 1500, 900, 560, PL.eze, t, 'hips', 60.8);
+  txt(g, 'Sources: Arsenal.com, The Analyst, TNT Sports · at time of writing, 4 Dec 2026', 120, 1040, '500 20px Quicksand', 'rgba(244,241,232,.45)');
+}
+function endPage(g, t) {
+  boardBg(g, t);
+  reveal(g, (t - 89.75) / .5, 300, 230, 1400, 120, () => txt(g, 'Does he score on Sunday?', W / 2, 320, '700 84px Quicksand', C.chalk, { align: 'center' }));
+  reveal(g, (t - 90.4) / .5, 500, 360, 1000, 80, () => txt(g, 'Tell me in the comments.', W / 2, 410, '600 40px Quicksand', C.y, { align: 'center' }));
+  [0, 1, 2].forEach(i => ballSlot(g, W / 2 - 90 + i * 90, 520, 30, 90.9 + i * .2, t, i === 2 ? { dashed: true, q: true } : {}));
+  if (t > 91.6) { const k = ease((t - 91.6) / .6); g.save(); g.globalAlpha = k; g.font = '700 74px Quicksand'; const lw = 74 * 1.55 * 1.02 + g.measureText(GF.name).width; GF.lockup(g, (W - lw) / 2, 800, 74, t, { tagline: true, burn: clamp((t - 91.6) / 4) * .35 }); g.restore(); }
+}
+function hookTitle(g, t) {
+  // five goals → two derbies → Sunday
+  const cx = W / 2, y = 250;
+  if (t > .25) { const k = clamp((t - .25) / .3); g.save(); g.globalAlpha = k; g.fillStyle = 'rgba(8,12,14,.86)'; g.beginPath(); g.roundRect(cx - 520, y - 90, 1040, 250, 18); g.fill(); g.restore(); }
+  const split = clamp((t - 1.55) / .45), third = t > 2.7;
+  const xs = [0, 1, 2, 3, 4].map(i => { const tight = cx - 220 + i * 110; const grouped = i < 3 ? cx - 380 + i * 100 : cx - 40 + (i - 3) * 100; return lerp(tight, third ? grouped : lerp(tight, grouped + 60, 0), split); });
+  xs.forEach((x, i) => ballSlot(g, x, y, 36, .35 + i * .13, t));
+  if (split > 0) { g.save(); g.globalAlpha = split; txt(g, '23 NOV 25', (xs[0] + xs[2]) / 2, y + 92, '600 24px Barlow', C.y, { align: 'center', ls: 3 }); txt(g, '22 FEB 26', (xs[3] + xs[4]) / 2, y + 92, '600 24px Barlow', C.y, { align: 'center', ls: 3 }); g.restore(); }
+  if (third) { ballSlot(g, cx + 320, y, 36, 2.75, t, { dashed: true, q: true }); if (t > 3.6) txt(g, 'SUN 6 DEC', cx + 320, y + 92, '600 24px Barlow', C.red, { align: 'center', ls: 3 }); }
 }
 
-window.ready = document.fonts.load('700 40px Quicksand').then(() => Promise.all([document.fonts.load('600 40px Quicksand'), document.fonts.load('500 40px Quicksand')]));
-window.renderAt = t => frame(t);
-// preview mode: open the page without ?render to watch it play
-if (!location.search.includes('render')) window.ready.then(() => { const t0 = performance.now(); const loop = () => { frame(((performance.now() - t0) / 1000) % TL.duration); requestAnimationFrame(loop); }; loop(); });
-</script>
-</body>
-</html>
+// ---------- segments ----------
+const SEG = [
+  { s: 0, e: 5.2, id: 'hook' }, { s: 5.2, e: 22.5, id: 'record' }, { s: 22.5, e: 29.0, id: 'when' }, { s: 29.0, e: 37.55, id: 'g1' },
+  { s: 37.55, e: 42.2, id: 'g2' }, { s: 42.2, e: 49.25, id: 'g61' }, { s: 49.25, e: 60.3, id: 'read' }, { s: 60.3, e: 74.2, id: 'sunday' },
+  { s: 74.2, e: 89.75, id: 'payoff' }, { s: 89.75, e: 96, id: 'end' },
+];
+const HOOK = { ...G1, map: [[0, 3.35], [0.9, 3.86], [4.55, 3.86], [5.2, 2.6]], focus: () => [32.4, 86.8, 1], spot: () => ({ rx: 460, ry: 300, k: .7 }), ground(g, t) { if (t > .9) ring(g, 32.1, 86.6, (t - 1.0) / .4, C.y, t); }, over: (g, t) => { if (t < 4.55) hookTitle(g, t); } };
+const PAYTITLE = (g, t) => {
+  const k = clamp((t - 74.5) / .4) * (1 - clamp((t - 80.6) / .3)); if (k <= 0) return;
+  g.save(); g.globalAlpha = k; g.fillStyle = 'rgba(8,12,14,.8)'; g.fillRect(0, 0, W, H);
+  reveal(g, (t - 75.3) / .8, 200, 300, 1520, 140, () => txt(g, 'Jamais deux sans trois', W / 2, 410, '700 100px Quicksand', C.chalk, { align: 'center' }));
+  [0, 1, 2].forEach(i => ballSlot(g, W / 2 - 110 + i * 110, 560, 40, 76.0 + i * .3, t, i === 2 ? { dashed: true, q: true } : {}));
+  reveal(g, (t - 78.5) / .5, 500, 640, 920, 80, () => txt(g, 'Never two without three.', W / 2, 700, '600 44px Quicksand', C.y, { align: 'center' }));
+  g.restore();
+};
+
+function drawSeg(g, sg, t) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none';
+  let mode = 'BOARD', sb = null, clock = null;
+  const goal = (spec, minLabel) => { const r = picture(g, spec, t); const s = spec.score; if (s) sb = { ...s, flip: s.flipP != null ? spec.map[0][0] + 0 : null, _p: r.p };
+    mode = r.fz ? 'ANALYSIS' : (r.slow || spec.view === 'back') ? 'REPLAY' : 'LIVE'; clock = [minLabel, r.fz ? '❚❚' : r.slow ? '▶½' : '▶', r.fz ? C.y : C.chalk]; return r; };
+  if (sg.id === 'hook') {
+    if (t < 4.55) { goal(HOOK, "41'"); sb = null; }
+    else { // rewind
+      const k = (t - 4.55) / .65; const spec = { ...HOOK, map: [[4.55, 3.86], [5.2, 2.6]], ground: null, over: null }; picture(g, spec, t);
+      g.save(); g.globalCompositeOperation = 'source-over'; for (let i = 0; i < 4; i++) { const y = (i * 271 + t * 2300) % H; g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(0, y, W, 6 + i * 2); } g.restore();
+      txt(g, '◀◀ REWIND', W / 2, H / 2, '800 italic 110px Barlow', 'rgba(255,255,255,.92)', { align: 'center', base: 'middle' });
+      mode = 'REPLAY'; clock = ["41'", '◀◀', C.cy];
+    }
+  } else if (sg.id === 'record') recordPage(g, t);
+  else if (sg.id === 'when') whenPage(g, t);
+  else if (sg.id === 'g1') goal(G1, "41'");
+  else if (sg.id === 'g2') goal(t < 41.4 ? G2a : G2b, t < 41.4 ? "45:35" : "46'");
+  else if (sg.id === 'g61') goal(G61, "61'");
+  else if (sg.id === 'read') { const moving = readPage(g, t); mode = 'ANALYSIS'; }
+  else if (sg.id === 'sunday') sundayPage(g, t);
+  else if (sg.id === 'payoff') { if (t < 80.9) { const r = picture(g, { ...PAY, map: [[74.2, 0], [80.9, 0.0001]], over: null, ground: null }, t); mode = 'LIVE'; } else { goal(PAY, 'SUN?'); } PAYTITLE(g, t);
+    if (t > 86.8) { const s = Math.min(3, (t - 86.8)); g.save(); g.fillStyle = 'rgba(8,12,14,.9)'; g.fillRect(820, 150, 280, 110); g.fillStyle = C.y; g.fillRect(820, 150, 8, 110); txt(g, s.toFixed(1) + ' s', 960, 210, '800 italic 64px Barlow', C.y, { align: 'center', base: 'middle' }); txt(g, 'AFTER THE TURNOVER', 960, 250, '600 16px Barlow', C.chalk, { align: 'center', ls: 2 }); g.restore(); }
+    if (t > 80.6 && t < 84.2) label(g, 120, 140, 'My read', 'IF SPURS PRESS HIGH…', C.red, t - 80.6);
+    sb = null; }
+  else if (sg.id === 'end') endPage(g, t);
+  return { mode, sb, clock };
+}
+function sbAt(sg, t) {
+  const spec = sg.id === 'g1' ? G1 : sg.id === 'g2' ? (t < 41.4 ? G2a : G2b) : sg.id === 'g61' ? G61 : null;
+  if (!spec || !spec.score) return null; const s = spec.score; const p = clockOf(spec.map, t);
+  // scene time when the play clock reaches flipP
+  let ft = null; if (s.flipP != null) for (let i = 1; i < spec.map.length; i++) { const [a, pa] = spec.map[i - 1], [b, pb] = spec.map[i]; if (pb > pa && s.flipP >= pa && s.flipP <= pb) ft = lerp(a, b, (s.flipP - pa) / (pb - pa)); }
+  return { ...s, flip: ft ?? -1e9 };
+}
+
+// ---------- captions (one line, word reveal) ----------
+const CAPS = (() => { const out = []; for (const c of TL.captions) { const text = c.text.replace('when he scores', 'when he scores'); if (text.length <= 46) { out.push({ ...c, text }); continue; }
+  const words = text.split(' '), chunks = []; let cur = ''; for (const w of words) { if ((cur + ' ' + w).trim().length > 44) { chunks.push(cur.trim()); cur = w; } else cur += ' ' + w; } chunks.push(cur.trim());
+  const tot = chunks.reduce((a, s) => a + s.length, 0); let s0 = c.s; for (const ch of chunks) { const d = (c.e - c.s) * ch.length / tot; out.push({ s: s0, e: s0 + d, text: ch }); s0 += d; } } return out; })();
+function caption(g, t) {
+  const c = CAPS.find(c => t >= c.s - .05 && t <= c.e + .35); if (!c) return;
+  const a = clamp((t - c.s + .05) / .12) * (1 - clamp((t - c.e - .2) / .15));
+  g.save(); g.globalAlpha = a; g.textAlign = 'left'; g.letterSpacing = '0px'; g.font = '600 38px Quicksand'; const tw = g.measureText(c.text).width; const w = tw + 64, x = Math.min(880 - w / 2, 1370 - w);
+  g.fillStyle = 'rgba(0,0,0,.64)'; g.fillRect(x, 952, w, 72); g.fillStyle = C.y; g.fillRect(x, 952, w, 4);
+  const words = c.text.split(' '), dur = Math.max(.3, c.e - c.s); let px = x + 32;
+  words.forEach((wd, i) => { const ws = c.s + dur * i / words.length; g.globalAlpha = a * (.35 + .65 * clamp((t - ws) / .12)); g.fillStyle = C.chalk; g.textBaseline = 'middle'; g.fillText(wd, px, 990); px += g.measureText(wd + ' ').width; });
+  g.restore();
+}
+
+// ---------- wipe + frame ----------
+function wipeBand(g, k) { // yellow slanted band with dark edges crossing left → right
+  const x = lerp(-900, W + 300, k); g.save(); g.fillStyle = '#0C1411'; g.beginPath(); g.moveTo(x - 20, 0); g.lineTo(x + 620, 0); g.lineTo(x + 320, H); g.lineTo(x - 320, H); g.closePath(); g.fill();
+  g.fillStyle = C.y; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 600, 0); g.lineTo(x + 300, H); g.lineTo(x - 300, H); g.closePath(); g.fill(); g.restore(); return x;
+}
+window.renderAt = t => {
+  const WD = .34; let i = SEG.findIndex(s => t >= s.s && t < s.e); if (i < 0) i = SEG.length - 1; const sg = SEG[i];
+  const info = drawSeg(G, sg, t);
+  // wipe into this segment (covers boundary ±WD/2): old segment shown right of the band
+  const k = (t - (sg.s - WD / 2)) / WD;
+  if (i > 0 && k >= .5 && k < 1) { const g3 = L3.getContext('2d'); drawSeg(g3, SEG[i - 1], Math.min(t, SEG[i - 1].e - .001)); const x = lerp(-900, W + 300, k);
+    G.save(); G.beginPath(); G.moveTo(x + 300, 0); G.lineTo(W, 0); G.lineTo(W, H); G.lineTo(x, H); G.closePath(); G.clip(); G.drawImage(L3, 0, 0); G.restore(); wipeBand(G, k); }
+  const nx = SEG[i + 1]; const k2 = nx ? (t - (nx.s - WD / 2)) / WD : -1;
+  if (k2 >= 0 && k2 < .5) { const g3 = L3.getContext('2d'); drawSeg(g3, nx, nx.s); const x = lerp(-900, W + 300, k2); G.save(); G.beginPath(); G.moveTo(0, 0); G.lineTo(x + 300, 0); G.lineTo(x, H); G.lineTo(0, H); G.closePath(); G.clip(); G.drawImage(L3, 0, 0); G.restore(); wipeBand(G, k2); }
+  // packaging
+  G.setTransform(1, 0, 0, 1, 0, 0);
+  if (sg.id !== 'end') bug(G, info.mode, t);
+  const sb = sbAt(sg, t); if (sb) scoreBar(G, sb, t);
+  if (info.clock) srcClock(G, info.clock[0], info.clock[1], info.clock[2]);
+  caption(G, t);
+  GF.fuseBar(G, 40, 1880, 1066, t / TL.duration, t);
+  // film grain-free; a 1-frame fade at the very start and the end
+  if (t < .25) { G.fillStyle = `rgba(0,0,0,${1 - t / .25})`; G.fillRect(0, 0, W, H); }
+  if (t > TL.duration - .6) { G.fillStyle = `rgba(0,0,0,${clamp((t - TL.duration + .6) / .6)})`; G.fillRect(0, 0, W, H); }
+};
+// sound cues for the mix (freezes, wipes, goals, pops)
+(() => {
+  SEG.slice(1).forEach(s => cue(s.s - .17, 'whoosh'));
+  for (const sp of [HOOK, G1, G2a, G61, PAY]) for (let i = 1; i < sp.map.length; i++) if (sp.map[i][1] === sp.map[i - 1][1]) { cue(sp.map[i - 1][0], 'freeze'); cue(sp.map[i][0], 'unfreeze'); }
+  for (const sg of [SEG[3], SEG[4], SEG[5]]) { const s = sbAt(sg, sg.e - .01) || sbAt(sg, sg.s + .1); }
+  [[SEG[3], G1], [SEG[4], G2b], [SEG[5], G61]].forEach(([sg, sp]) => { const s = sbAt({ id: sg.id }, sp.map[sp.map.length - 1][0] - .01); if (s && s.flip > 0) cue(s.flip, 'goal'); });
+  [.35, .48, .61, .74, .87, 2.75, 5.95, 6.17, 6.39, 13.65, 13.87, 23.4, 23.7, 24.0, 24.2, 24.5, 71.8, 76.0, 76.3, 76.6, 90.9, 91.1, 91.3].forEach(t => cue(t, 'pop'));
+  [62.6, 63.3, 66.4].forEach(t => cue(t, 'stamp'));
+  CUES.sort((a, b) => a.t - b.t);
+  window.CUES = CUES;
+  window.FREEZES = []; for (const sp of [HOOK, G1, G2a, G61, PAY]) for (let i = 1; i < sp.map.length; i++) if (sp.map[i][1] === sp.map[i - 1][1]) FREEZES.push([sp.map[i - 1][0], sp.map[i][0]]);
+})();
+window.ready = Promise.all(['500 20px Quicksand', '600 20px Quicksand', '700 20px Quicksand', '600 20px Barlow', 'italic 800 20px Barlow', '500 20px Plex'].map(f => document.fonts.load(f)));
+if (!location.search.includes('render')) window.ready.then(() => { const t0 = performance.now(); const loop = () => { renderAt(((performance.now() - t0) / 1000) % TL.duration); requestAnimationFrame(loop); }; loop(); });
+</script></body></html>

@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Quicksand;font-weight:600;src:url(../videos/eze-jamais-deux-sans-trois/render/node_modules/@fontsource/quicksand/files/quicksand-latin-600-normal.woff2)}
+@font-face{font-family:Quicksand;font-weight:700;src:url(../videos/eze-jamais-deux-sans-trois/render/node_modules/@fontsource/quicksand/files/quicksand-latin-700-normal.woff2)}
+body{margin:0;background:#0C1411}</style></head><body>
+<canvas id="c"></canvas><script src="brand.js"></script><script>
+const cv=document.getElementById('c'), g=cv.getContext('2d');
+const grid=(w,h)=>{g.strokeStyle='rgba(244,241,232,0.05)';g.lineWidth=1;for(let x=0;x<w;x+=60){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke();}for(let y=0;y<h;y+=60){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();}};
+window.draw=(kind)=>{
+  const sizes={logo:[1600,560],stacked:[1200,800],avatar:[800,800],banner:[2560,1440]}; const [w,h]=sizes[kind]; cv.width=w; cv.height=h;
+  g.fillStyle=GF.colors.ink; g.fillRect(0,0,w,h);
+  if(kind==='logo'){ g.font='700 120px Quicksand'; const lw=120*1.55*1.02+g.measureText(GF.name).width; GF.lockup(g,(w-lw)/2,330,120,0.4,{tagline:true}); }
+  if(kind==='stacked'){ GF.lockup(g,150,400,120,0.4,{tagline:true,stacked:true}); }
+  if(kind==='avatar'){ GF.mark(g,110,90,600,0.4); }
+  if(kind==='banner'){ grid(w,h); g.font='700 120px Quicksand'; const lw=120*1.55*1.02+g.measureText(GF.name).width; GF.lockup(g,(w-lw)/2,760,120,0.4,{tagline:true}); GF.fuseBar(g,560,2000,980,0.18,0.4); }
+};
+window.ready=Promise.all([document.fonts.load('700 40px Quicksand'),document.fonts.load('600 40px Quicksand')]);
+</script></body></html>
