@@ -1,5 +1,6 @@
 // Usage:
 //   node render.mjs stills 3,12,30        -> out/still_<t>.png
+//   node render.mjs clip 29,37.7      -> out/clip.mp4 (a section, for checks)
 //   node render.mjs video                 -> out/silent.mp4 (frames only)
 import { createRequire as cr } from 'node:module';
 const { chromium } = cr(import.meta.url)('playwright');
@@ -25,10 +26,11 @@ if (mode === 'stills') {
   }
 } else {
   const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', here + 'out/silent.mp4'], { stdio: ['pipe', 'inherit', 'inherit'] });
-  const n = Math.round(TL.duration * FPS);
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', here + (mode === 'clip' ? 'out/clip.mp4' : 'out/silent.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const [c0, c1] = mode === 'clip' ? arg.split(',').map(Number) : [0, TL.duration];
+  const n = Math.round((c1 - c0) * FPS);
   for (let i = 0; i < n; i++) {
-    const buf = await shot(i / FPS);
+    const buf = await shot(c0 + i / FPS);
     if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r));
     if (i % 300 === 0) console.log(`frame ${i}/${n}`);
   }

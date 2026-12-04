@@ -178,17 +178,18 @@ function hairCap(g, d, hx, hy, hr, view) {
 }
 // h = full height in px; o: { dir, run (0..1), ph, kick (0..1), view: side|back|front, arms: 'run'|'up'|'hips', a }
 function drawPlayer(g, x, y, h, d, o = {}) {
-  const { dir = 1, run = 0, ph = 0, kick = -1, view = 'side', arms = 'run', a = 1, bob = 0 } = o;
+  const { dir = 1, run = 0, ph = 0, kick = -1, view = 'side', arms = 'run', a = 1, bob = 0, lean = 0, t = 0 } = o;
   const K = KIT[d.team], u = h / 100;
   g.save(); g.globalAlpha *= a; g.translate(x, y);
   g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(0, 0, 13 * u, 3.2 * u, 0, 0, 7); g.fill();
   g.scale(u, u); g.lineJoin = 'round'; g.lineCap = 'round';
   const st = (w = 1.3) => { g.strokeStyle = OUT; g.lineWidth = w; g.stroke(); };
   if (view === 'side') {
-    g.scale(dir, 1); g.translate(0, -Math.abs(Math.sin(ph)) * 2.5 * run + bob); g.rotate(0.13 * run);
+    g.scale(dir, 1); const kk = kick >= 0 ? Math.sin(Math.PI * kick) : 0; g.translate(0, -Math.abs(Math.sin(ph)) * 3.2 * run + bob); g.rotate(0.1 * run + lean + .05 * Math.sin(ph * 2) * run - .12 * kk);
     const leg = (i, front) => {
       let a = Math.sin(ph + i * Math.PI) * 0.6 * run, b = 0.12 + run * 0.75 * Math.max(0, -Math.sin(ph + i * Math.PI));
-      if (front && kick >= 0) { a = kick < .45 ? lerp(0, -0.85, kick / .45) : lerp(-0.85, 1.25, (kick - .45) / .55); b = kick < .45 ? lerp(.1, 1.3, kick / .45) : lerp(1.3, .05, (kick - .45) / .55); }
+      if (front && kick >= 0) { const u = clamp(kick / .45), sw = u * u * (3 - 2 * u), v = clamp((kick - .45) / .55), st2 = 1 - Math.pow(1 - v, 2.6); a = kick < .45 ? lerp(0, -0.9, sw) : lerp(-0.9, 1.3, st2); b = kick < .45 ? lerp(.15, 1.35, sw) : lerp(1.35, .08, st2); }
+      if (!front && kick >= 0) { a = -.08; b = .25; }
       const hx = 0, hy = -50, kx = hx + Math.sin(a) * 24, ky = hy + Math.cos(a) * 24, ax = kx + Math.sin(a - b) * 24, ay = ky + Math.cos(a - b) * 24;
       g.globalAlpha = front ? 1 : .86;
       g.strokeStyle = d.skin; g.lineWidth = 8.5; g.beginPath(); g.moveTo(hx, hy); g.lineTo(kx, ky); g.stroke();
@@ -198,8 +199,8 @@ function drawPlayer(g, x, y, h, d, o = {}) {
       g.globalAlpha = 1;
     };
     const arm = (i, front) => {
-      let a = arms === 'up' ? -2.5 + i * .5 : -Math.sin(ph + i * Math.PI) * 0.75 * run + 0.12, b = arms === 'up' ? 0.3 : 0.35 + run * 0.9;
-      if (kick >= 0) a = i ? -0.9 : 0.8;
+      let a = arms === 'up' ? -2.5 + i * .5 : -Math.sin(ph + i * Math.PI) * 0.75 * run + 0.12 + (1 - run) * .07 * Math.sin(t * 1.7 + i * 2), b = arms === 'up' ? 0.3 : 0.35 + run * 0.9;
+      if (kick >= 0) { const kk2 = Math.sin(Math.PI * kick); a = lerp(a, i ? -0.9 : 0.8, kk2); }
       const sx = 1, sy = -79, ex = sx + Math.sin(a) * 14, ey = sy + Math.cos(a) * 14, wx = ex + Math.sin(a + b) * 13, wy = ey + Math.cos(a + b) * 13;
       g.globalAlpha = front ? 1 : .86;
       g.strokeStyle = d.skin; g.lineWidth = 5.4; g.beginPath(); g.moveTo(ex, ey); g.lineTo(wx, wy); g.stroke();
@@ -221,7 +222,7 @@ function drawPlayer(g, x, y, h, d, o = {}) {
     g.fillStyle = d.skin; g.beginPath(); g.moveTo(hx + 7.2, hy - 1.5); g.lineTo(hx + 9.6, hy + 1.4); g.lineTo(hx + 7.2, hy + 2); g.fill(); // nose
   } else {
     // front / back view
-    g.translate(0, bob);
+    g.translate(Math.sin(ph) * 1.4 * run, bob - Math.abs(Math.sin(ph)) * 2.4 * run); g.rotate(Math.sin(ph) * .035 * run);
     const leg = i => {
       const s = i ? 1 : -1, lift = Math.max(0, Math.sin(ph + i * Math.PI)) * 9 * run;
       g.strokeStyle = d.skin; g.lineWidth = 8.5; g.beginPath(); g.moveTo(s * 5, -50); g.lineTo(s * 5.5, -27 - lift * .6); g.stroke();
@@ -346,26 +347,59 @@ function txt(g, s, x, y, font, col, { align = 'left', ls = 0, base = 'alphabetic
 function circleMark(g, x, y, rx, ry, k, col = C.red) { if (k <= 0) return; g.save(); g.strokeStyle = col; g.lineWidth = 6; g.lineCap = 'round'; g.shadowColor = col; g.shadowBlur = 12; g.beginPath(); const a0 = -2.2; for (let i = 0; i <= 60 * clamp(k); i++) { const a = a0 + i / 60 * Math.PI * 2.15; const w = 1 + .05 * Math.sin(i * .7); const px = x + Math.cos(a) * rx * w, py = y + Math.sin(a) * ry * w; i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke(); g.restore(); }
 
 // ---------- play machinery: players & ball keyed on a play clock ----------
-function track(keys) { // keys: [[p, X, Y(, Z)]...] -> fn(p) -> {X,Y,Z,dist}
-  const cum = [0]; for (let i = 1; i < keys.length; i++) cum.push(cum[i - 1] + Math.hypot(keys[i][1] - keys[i - 1][1], keys[i][2] - keys[i - 1][2]));
-  return p => { if (p <= keys[0][0]) return { X: keys[0][1], Y: keys[0][2], Z: keys[0][3] || 0, dist: 0 };
-    for (let i = 1; i < keys.length; i++) if (p <= keys[i][0]) { const f = (p - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]); return { X: lerp(keys[i - 1][1], keys[i][1], f), Y: lerp(keys[i - 1][2], keys[i][2], f), Z: lerp(keys[i - 1][3] || 0, keys[i][3] || 0, f), dist: lerp(cum[i - 1], cum[i], f) }; }
-    const k = keys[keys.length - 1]; return { X: k[1], Y: k[2], Z: k[3] || 0, dist: cum[cum.length - 1] }; };
+// Movement: the keys are a rough path; the track turns them into fluid motion.
+// - Gaussian smoothing in time: players accelerate, decelerate and round corners instead of
+//   changing velocity in one frame (sigma 0.17 s of play time).
+// - Idle wander: a player who isn't on a run shuffles (low-frequency drift, ~0.4 m), so nobody is frozen.
+// - Step cadence from speed (short quick steps on a jog, long strides at a sprint), integrated over time.
+// - Facing with hysteresis and a quick turn, lean from speed and acceleration.
+function track(keys, o = {}) {
+  const raw = p => { if (p <= keys[0][0]) return [keys[0][1], keys[0][2], keys[0][3] || 0];
+    for (let i = 1; i < keys.length; i++) if (p <= keys[i][0]) { const f = (p - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]); return [lerp(keys[i - 1][1], keys[i][1], f), lerp(keys[i - 1][2], keys[i][2], f), lerp(keys[i - 1][3] || 0, keys[i][3] || 0, f)]; }
+    const k = keys[keys.length - 1]; return [k[1], k[2], k[3] || 0]; };
+  const dt = 1 / 60, p0 = keys[0][0] - 2, p1 = keys[keys.length - 1][0] + 2, N = Math.ceil((p1 - p0) / dt) + 1;
+  const sd = o.seed ?? ((keys[0][1] * 7.31 + keys[0][2] * 3.17) % 6.283);
+  const rx = new Float64Array(N), ry = new Float64Array(N), rz = new Float64Array(N);
+  for (let i = 0; i < N; i++) { const r = raw(p0 + i * dt); rx[i] = r[0]; ry[i] = r[1]; rz[i] = r[2]; }
+  const sig = (o.smooth ?? .17) / dt, R = Math.ceil(sig * 3), ker = []; let ks = 0;
+  for (let j = -R; j <= R; j++) { const w = Math.exp(-j * j / (2 * sig * sig)); ker.push(w); ks += w; }
+  const sx = new Float64Array(N), sy = new Float64Array(N);
+  for (let i = 0; i < N; i++) { let ax = 0, ay = 0; for (let j = -R; j <= R; j++) { const k = Math.min(N - 1, Math.max(0, i + j)), w = ker[j + R]; ax += rx[k] * w; ay += ry[k] * w; } sx[i] = ax / ks; sy[i] = ay / ks; }
+  const X = new Float64Array(N), Y = new Float64Array(N);
+  for (let i = 0; i < N; i++) {
+    const a = Math.max(0, i - 3), b = Math.min(N - 1, i + 3), v = Math.hypot(sx[b] - sx[a], sy[b] - sy[a]) / ((b - a) * dt);
+    const idle = o.still ? 0 : (1 - clamp(v / 2.2)) ** 2, p = p0 + i * dt;
+    X[i] = sx[i] + idle * .32 * (Math.sin(p * 1.05 + sd) + .55 * Math.sin(p * 2.35 + sd * 1.9));
+    Y[i] = sy[i] + idle * .42 * (Math.sin(p * .82 + sd * 2.7) + .5 * Math.sin(p * 1.95 + sd * .6));
+  }
+  const S = new Float64Array(N), VY = new Float64Array(N), D = new Float64Array(N), PH = new Float64Array(N), DIR = new Float64Array(N), LEAN = new Float64Array(N);
+  for (let i = 0; i < N; i++) { const a = Math.max(0, i - 2), b = Math.min(N - 1, i + 2); S[i] = Math.hypot(X[b] - X[a], Y[b] - Y[a]) / ((b - a) * dt); VY[i] = (Y[b] - Y[a]) / ((b - a) * dt); }
+  let dir = o.face || (keys.length > 1 && keys[1][2] < keys[0][2] ? -1 : 1), last = -9;
+  for (let i = 0; i < N; i++) {
+    if (i) { D[i] = D[i - 1] + Math.hypot(X[i] - X[i - 1], Y[i] - Y[i - 1]); PH[i] = PH[i - 1] + dt * 2 * Math.PI * (.75 + .22 * S[i]) * clamp(S[i] / .25); }
+    let want = dir; if (VY[i] > .7) want = 1; else if (VY[i] < -.7) want = -1; else if (o.face && S[i] < .6) want = o.face;
+    if (want !== dir) { dir = want; last = i; }
+    const tk = clamp((i - last) * dt / .16), e = tk * tk * (3 - 2 * tk);
+    DIR[i] = dir * Math.max(.18, Math.abs(lerp(-1, 1, e))) * (e < .5 ? -1 : 1);
+    const b = Math.min(N - 1, i + 4), a = Math.max(0, i - 4), acc = (S[b] - S[a]) / ((b - a) * dt);
+    LEAN[i] = clamp(acc * .018, -.12, .12);
+  }
+  const at = (A, p) => { const f = clamp((p - p0) / dt, 0, N - 1), i = Math.floor(f), j = Math.min(N - 1, i + 1); return lerp(A[i], A[j], f - i); };
+  return p => { const f = clamp((p - p0) / dt, 0, N - 1), i = Math.round(f);
+    return { X: at(X, p), Y: at(Y, p), Z: at(rz, p), dist: at(D, p), speed: at(S, p), ph: at(PH, p), dir: DIR[i], lean: at(LEAN, p) }; };
 }
 // ball with an arc: keys [[p, X, Y, peakZ]] where peakZ is the arc height of the leg ending at that key
 function ballTrack(keys) { return p => { if (p <= keys[0][0]) return { X: keys[0][1], Y: keys[0][2], Z: keys[0][4] || 0 };
-  for (let i = 1; i < keys.length; i++) if (p <= keys[i][0]) { const f = (p - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]); const z0 = keys[i - 1][4] || 0, z1 = keys[i][4] || 0; return { X: lerp(keys[i - 1][1], keys[i][1], f), Y: lerp(keys[i - 1][2], keys[i][2], f), Z: lerp(z0, z1, f) + (keys[i][3] || 0) * 4 * f * (1 - f) }; }
+  for (let i = 1; i < keys.length; i++) if (p <= keys[i][0]) { const f = (p - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]); const z0 = keys[i - 1][4] || 0, z1 = keys[i][4] || 0; const g = (keys[i][3] || 0) ? f : f * (1.3 - .3 * f); return { X: lerp(keys[i - 1][1], keys[i][1], g), Y: lerp(keys[i - 1][2], keys[i][2], g), Z: lerp(z0, z1, f) + (keys[i][3] || 0) * 4 * f * (1 - f) }; }
   const k = keys[keys.length - 1]; return { X: k[1], Y: k[2], Z: k[4] || 0 }; }; }
 let PS = 2.0; // illustrated players drawn larger than life so they read at broadcast distance
 function drawPlay(g, players, p, view = 'side', facingCam = null) {
   const items = players.map(pl => {
-    const a = pl.tr(p), b = pl.tr(p + .06), sp = Math.hypot(b.X - a.X, b.Y - a.Y) / .06;
-    const qa = P(a.X, a.Y), qb = P(a.X + (b.X - a.X) * 5, a.Y + (b.Y - a.Y) * 5);
-    let dir = pl.dir || (qb.x - qa.x < -0.5 ? -1 : 1); if (sp < .4 && pl.face) dir = pl.face;
+    const a = pl.tr(p), dir = pl.dir || a.dir;
     const kick = pl.kick && p >= pl.kick[0] && p <= pl.kick[1] ? (p - pl.kick[0]) / (pl.kick[1] - pl.kick[0]) : -1;
-    return { pl, a, q: qa, z: camZ(a.X, a.Y), run: clamp(sp / 6.5), ph: a.dist * 1.15 + (pl.ph0 || 0), dir, kick };
+    return { pl, a, q: P(a.X, a.Y), z: camZ(a.X, a.Y), run: clamp(a.speed / 6.2) ** .85, ph: a.ph + (pl.ph0 || 0), dir, kick, lean: a.lean };
   }).filter(it => FL > 0 || it.z > 2).sort((m, n) => n.z - m.z);
-  for (const it of items) { const h = it.q.s * 1.8 * (view === 'side' ? PS : 1.05); const v = view === 'side' ? 'side' : (it.pl.d.team === 'ars' ? 'back' : 'front'); drawPlayer(g, it.q.x, it.q.y, h, it.pl.d, { dir: it.dir, run: it.run, ph: it.ph, kick: it.kick, view: v, bob: Math.sin(p * 3 + (it.pl.ph0 || 0)) * .6 * (1 - it.run), a: it.pl.alpha ?? 1 }); }
+  for (const it of items) { const h = it.q.s * 1.8 * (view === 'side' ? PS : 1.05); const v = view === 'side' ? 'side' : (it.pl.d.team === 'ars' ? 'back' : 'front'); drawPlayer(g, it.q.x, it.q.y, h, it.pl.d, { dir: it.dir, run: it.run, ph: it.ph, kick: it.kick, view: v, lean: it.lean, t: p, bob: Math.sin(p * 2.6 + (it.pl.ph0 || 0) + it.a.X) * .8 * (1 - it.run), a: it.pl.alpha ?? 1 }); }
   return items;
 }
 function drawBall(g, b, trail = []) {
@@ -415,7 +449,7 @@ function picture(g, spec, t) {
 // =====================================================================
 // SEGMENTS (scene time, seconds). Voice beats: TL.beats = [0.3, 5.4, 22.7, 49.4, 60.5, 74.4]
 // =====================================================================
-const pl = (d, keys, extra = {}) => ({ d, tr: track(keys), ...extra });
+const pl = (d, keys, extra = {}) => ({ d, tr: track(keys, { face: extra.face, still: extra.still, smooth: extra.smooth }), ...extra });
 
 // ---- Goal 1 · 41' · Arsenal 1-0 → 2-0 · Spurs half-clear, Rice first time, Eze between Palhinha & Bentancur
 const G1 = {
