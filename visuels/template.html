@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html>
 <head>
 <meta charset="utf-8">
 <title>Visuels The Gunners Fuse</title>
@@ -61,6 +61,7 @@ body { background:var(--night); color:var(--cream); font-family:'Saira Condensed
 // Données passées dans l'URL : ?d=<JSON encodé en base64 UTF-8>
 const raw = new URLSearchParams(location.search).get('d')
 const data = JSON.parse(decodeURIComponent(escape(atob(raw))))
+const EN = data.lang === 'en'
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]))
 
 const shirt = (body, sleeve) => `<svg viewBox="0 0 100 100" aria-hidden="true">
@@ -91,13 +92,13 @@ function compo(d) {
   return `<div class="frame compo"><div class="grain"></div>
     <header><div>
       <div class="kicker">${esc(d.formation)} · ${esc(d.competition)}</div>
-      <h1>${d.official ? 'Compo<br><span class="red">officielle</span>' : 'Compo<br><span class="red">probable</span>'}</h1>
+      <h1>${EN ? (d.official ? 'Starting<br><span class="red">XI</span>' : 'Predicted<br><span class="red">XI</span>') : (d.official ? 'Compo<br><span class="red">officielle</span>' : 'Compo<br><span class="red">probable</span>')}</h1>
       <div class="match">${esc(d.home)} – ${esc(d.away)} <span>· ${esc(d.date)} · ${esc(d.time)}</span></div>
     </div><img class="logo" src="${d.logo}" alt=""></header>
     <div class="pitch">${pitchLines}${players}</div>
     <footer>
-      <div class="bench">${d.bench && d.bench.length ? `<b>REMPLAÇANTS</b><br>${d.bench.map(esc).join(' · ')}` : ''}</div>
-      <div class="tag">#COYG <span class="red">🔥</span></div>
+      <div class="bench">${d.bench && d.bench.length ? `<b>${EN ? 'SUBS' : 'REMPLAÇANTS'}</b><br>${d.bench.map(esc).join(' · ')}` : ''}</div>
+      <div class="tag">#COYG</div>
     </footer></div>`
 }
 

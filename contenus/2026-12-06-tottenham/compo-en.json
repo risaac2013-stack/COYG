@@ -1,0 +1,48 @@
+{
+  "type": "compo",
+  "official": false,
+  "formation": "4-2-3-1",
+  "competition": "Premier League",
+  "home": "Tottenham",
+  "away": "Arsenal",
+  "date": "Sun 6 Dec",
+  "time": "4.30pm UK",
+  "xi": [
+    {
+      "name": "Raya"
+    },
+    {
+      "name": "Timber"
+    },
+    {
+      "name": "Konsa"
+    },
+    {
+      "name": "Gabriel"
+    },
+    {
+      "name": "Calafiori"
+    },
+    {
+      "name": "Rice"
+    },
+    {
+      "name": "Guimarães"
+    },
+    {
+      "name": "Madueke"
+    },
+    {
+      "name": "Ødegaard",
+      "cap": true
+    },
+    {
+      "name": "Eze"
+    },
+    {
+      "name": "Havertz"
+    }
+  ],
+  "bench": [],
+  "lang": "en"
+}

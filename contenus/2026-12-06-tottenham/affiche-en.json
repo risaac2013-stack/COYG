@@ -1,0 +1,18 @@
+{
+  "type": "affiche",
+  "lang": "en",
+  "label": "North London Derby",
+  "competition": "Premier League",
+  "home": "Tottenham",
+  "away": "Arsenal",
+  "date": "Sun 6 Dec",
+  "time": "4.30pm UK",
+  "venue": "Tottenham Hotspur Stadium",
+  "questionsTitle": "Four questions",
+  "questions": [
+    "Can Eze do it to them again?",
+    "Is Rice fit enough to run the midfield?",
+    "Who partners him: Guimarães, Lewis-Skelly or Merino?",
+    "Havertz or Gyökeres up top?"
+  ]
+}

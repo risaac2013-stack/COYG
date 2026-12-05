@@ -1,0 +1,165 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Video The Gunners Fuse</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800;900&family=Saira:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --night:#0E1116; --cream:#F2EAD8; --red:#E0251B; --slate:#9AA3B5; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { width:1080px; height:1920px; overflow:hidden; background:var(--night); color:var(--cream); font-family:'Saira Condensed',sans-serif; }
+#stage { position:absolute; inset:0; overflow:hidden; background:radial-gradient(80% 50% at 85% 10%, rgba(224,37,27,.25), transparent 60%), var(--night); }
+.grain { position:absolute; inset:0; background-image:repeating-linear-gradient(115deg, rgba(255,255,255,.018) 0 2px, transparent 2px 9px); }
+.glow { position:absolute; width:900px; height:900px; border-radius:50%; background:radial-gradient(circle, rgba(255,140,50,.45), rgba(224,37,27,.18) 35%, transparent 65%); }
+.scene { position:absolute; inset:0; padding:150px 80px 0; opacity:0; }
+.logo { position:absolute; top:90px; left:80px; height:130px; }
+.kicker { font-size:44px; font-weight:700; letter-spacing:.3em; color:var(--red); text-transform:uppercase; }
+.huge { font-weight:900; text-transform:uppercase; line-height:.84; }
+.num { font-weight:900; font-size:420px; line-height:.8; color:var(--red); }
+.title { font-weight:900; font-size:190px; line-height:.86; text-transform:uppercase; }
+.fact { display:inline-block; margin-top:30px; font-family:Saira,sans-serif; font-weight:600; font-size:44px; padding:14px 30px; border-radius:999px; border:2px solid rgba(242,234,216,.25); }
+.fact.solid { background:var(--red); border-color:var(--red); color:#fff; }
+.shirt { width:220px; height:220px; filter:drop-shadow(0 18px 22px rgba(0,0,0,.5)); }
+.pname { font-weight:900; font-size:64px; text-transform:uppercase; text-align:center; }
+.row { display:flex; justify-content:space-between; align-items:flex-end; }
+.col { display:flex; flex-direction:column; align-items:center; gap:8px; }
+.or { font-weight:900; font-size:120px; color:var(--red); }
+#caption { position:absolute; left:70px; right:70px; bottom:300px; text-align:center; font-family:Saira,sans-serif; font-weight:700; font-size:58px; line-height:1.2; text-shadow:0 4px 18px rgba(0,0,0,.8); }
+#caption .w { opacity:.45; }
+#caption .w.on { opacity:1; }
+#caption .w.now { color:var(--red); opacity:1; }
+#fuse { position:absolute; left:0; bottom:0; height:12px; background:linear-gradient(90deg, #7a1410, var(--red)); }
+#spark { position:absolute; bottom:-14px; width:40px; height:40px; margin-left:-20px; border-radius:50%; background:radial-gradient(circle, #fff 0, #ffd27a 25%, rgba(224,37,27,.7) 55%, transparent 70%); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="grain"></div>
+  <div class="glow" id="glow" style="right:-300px;top:300px"></div>
+  <img class="logo" id="logo" alt="">
+
+  <!-- 0 : intro -->
+  <div class="scene" id="s0" style="padding-top:560px">
+    <div class="kicker" data-in="0">North London Derby</div>
+    <div class="huge" data-in="1" style="font-size:210px;color:var(--slate);margin-top:24px">Tottenham</div>
+    <div class="huge" data-in="2" style="font-size:96px;color:var(--red);margin:16px 0">vs</div>
+    <div class="huge" data-in="3" style="font-size:250px">Arsenal</div>
+    <div data-in="4" style="margin-top:50px;display:flex;gap:18px">
+      <span class="fact solid">Sun 6 Dec</span><span class="fact">4.30pm UK</span>
+    </div>
+  </div>
+
+  <!-- 1 : Eze -->
+  <div class="scene" id="s1" style="padding-top:470px">
+    <svg class="shirt" data-shirt data-in="1" viewBox="0 0 100 100" style="position:absolute;right:90px;top:520px;width:300px;height:300px"></svg>
+    <div class="num" data-in="0">1</div>
+    <div class="title" data-in="1">Eze</div>
+    <div data-in="2"><span class="fact solid">Hat-trick vs Spurs last season</span></div>
+    <div class="title" data-in="3" style="font-size:110px;margin-top:60px;color:var(--slate)">At their place?</div>
+  </div>
+
+  <!-- 2 : Rice -->
+  <div class="scene" id="s2" style="padding-top:470px">
+    <svg class="shirt" data-shirt data-in="1" viewBox="0 0 100 100" style="position:absolute;right:90px;top:520px;width:300px;height:300px"></svg>
+    <div class="num" data-in="0">2</div>
+    <div class="title" data-in="1">Rice</div>
+    <div data-in="2"><span class="fact">Back from a dead leg</span></div>
+    <div data-in="3"><span class="fact solid">Zubimendi out</span></div>
+  </div>
+
+  <!-- 3 : partenaire -->
+  <div class="scene" id="s3" style="padding-top:470px">
+    <div class="num" data-in="0">3</div>
+    <div class="title" data-in="1" style="font-size:150px">Next to Rice?</div>
+    <div class="row" style="margin-top:80px">
+      <div class="col" data-in="2"><svg class="shirt" data-shirt viewBox="0 0 100 100"></svg><div class="pname" style="font-size:52px">Guimarães</div></div>
+      <div class="col" data-in="3"><svg class="shirt" data-shirt viewBox="0 0 100 100"></svg><div class="pname" style="font-size:52px">Lewis-Skelly</div></div>
+      <div class="col" data-in="4"><svg class="shirt" data-shirt viewBox="0 0 100 100"></svg><div class="pname" style="font-size:52px">Merino</div></div>
+    </div>
+  </div>
+
+  <!-- 4 : attaque -->
+  <div class="scene" id="s4" style="padding-top:470px">
+    <div class="num" data-in="0">4</div>
+    <div class="title" data-in="1">Up top</div>
+    <div class="row" style="margin-top:80px;align-items:center;padding:0 30px">
+      <div class="col" data-in="2"><svg class="shirt" data-shirt viewBox="0 0 100 100" style="width:280px;height:280px"></svg><div class="pname">Havertz</div></div>
+      <div class="or" data-in="3">or</div>
+      <div class="col" data-in="4"><svg class="shirt" data-shirt viewBox="0 0 100 100" style="width:280px;height:280px"></svg><div class="pname">Gyökeres</div></div>
+    </div>
+  </div>
+
+  <!-- 5 : appel à l'action -->
+  <div class="scene" id="s5" style="padding-top:600px">
+    <div class="title" data-in="0" style="font-size:170px">Your XI</div>
+    <div class="title" data-in="1" style="font-size:170px;color:var(--red)">in the comments</div>
+    <div data-in="2" style="margin-top:60px"><span class="fact">Team news 3.30pm UK</span></div>
+  </div>
+
+  <div id="caption"></div>
+  <div id="fuse"></div><div id="spark"></div>
+</div>
+<script>
+const SHIRT = '<path d="M32 10 L18 16 L4 34 L18 46 L24 40 L24 92 L76 92 L76 40 L82 46 L96 34 L82 16 L68 10 Q50 22 32 10 Z" fill="#D0101E"/><path d="M18 16 L4 34 L18 46 L24 40 L24 22 Z M82 16 L96 34 L82 46 L76 40 L76 22 Z" fill="#FFFFFF"/><path d="M38 11 Q50 19 62 11" stroke="#FFFFFF" stroke-width="4" fill="none"/>'
+document.querySelectorAll('[data-shirt]').forEach((s) => (s.innerHTML = SHIRT))
+
+let SEGS = [] // [{start, end, words}]
+let CHUNKS = [] // lignes de sous-titres : [[{text, start, end}]]
+let TOTAL = 1
+const clamp = (x) => Math.max(0, Math.min(1, x))
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3)
+
+window.setup = (segs, chunks, total, logo) => {
+  SEGS = segs
+  CHUNKS = chunks
+  TOTAL = total
+  document.getElementById('logo').src = logo
+}
+
+window.setT = (t) => {
+  // scène active
+  let idx = SEGS.findIndex((s, i) => t < (SEGS[i + 1] ? SEGS[i + 1].start : Infinity))
+  if (idx < 0) idx = SEGS.length - 1
+  SEGS.forEach((seg, i) => {
+    const el = document.getElementById('s' + i)
+    const next = SEGS[i + 1] ? SEGS[i + 1].start : TOTAL + 1
+    const local = t - seg.start
+    const fadeOut = clamp((next - t) / 0.25)
+    const visible = t >= seg.start - 0.05 && t < next
+    el.style.opacity = visible ? Math.min(clamp(local / 0.2), fadeOut) : 0
+    // apparition des éléments, répartie sur la durée de la phrase
+    const items = el.querySelectorAll('[data-in]')
+    const span = Math.max(1.2, (seg.end - seg.start) * 0.8)
+    items.forEach((it) => {
+      const k = Number(it.dataset.in)
+      const at = (k / Math.max(1, items.length)) * span
+      const p = easeOut((local - at) / 0.35)
+      it.style.opacity = p
+      it.style.transform = `translateY(${(1 - p) * 60}px) scale(${0.94 + 0.06 * p})`
+    })
+  })
+  // halo qui respire
+  const g = document.getElementById('glow')
+  g.style.transform = `scale(${1 + Math.sin(t * 2.2) * 0.06})`
+  g.style.opacity = 0.85 + Math.sin(t * 3.1) * 0.15
+  // mèche qui brûle sur la durée de la vidéo
+  const prog = clamp(t / TOTAL) * 100
+  document.getElementById('fuse').style.width = prog + '%'
+  const sp = document.getElementById('spark')
+  sp.style.left = prog + '%'
+  sp.style.transform = `scale(${1 + Math.sin(t * 25) * 0.25})`
+  // sous-titres mot à mot, calés sur la voix
+  let ci = CHUNKS.findIndex((c, i) => t < (CHUNKS[i + 1] ? CHUNKS[i + 1][0].start - 0.05 : Infinity))
+  if (ci < 0) ci = CHUNKS.length - 1
+  const chunk = CHUNKS[ci]
+  const lastEnd = chunk[chunk.length - 1].end
+  document.getElementById('caption').style.opacity = t > lastEnd + 0.6 && ci === CHUNKS.length - 1 ? 0 : 1
+  document.getElementById('caption').innerHTML = chunk
+    .map((w) => `<span class="w${t >= w.start ? ' on' : ''}${t >= w.start && t < w.end + 0.08 ? ' now' : ''}">${w.text.replace(/</g, '&lt;')}</span>`)
+    .join(' ')
+}
+document.fonts.ready.then(() => (document.body.dataset.ready = '1'))
+</script>
+</body>
+</html>
