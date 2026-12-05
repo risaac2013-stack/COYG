@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Visuels The Gunners Fuse</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700;800;900&family=Saira:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Charte du logo : nuit #0E1116, crème #F2EAD8, rouge #E0251B, ardoise #9AA3B5. Saira Condensed. */
+:root { --night:#0E1116; --night2:#171B23; --cream:#F2EAD8; --red:#E0251B; --slate:#9AA3B5; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--night); color:var(--cream); font-family:'Saira Condensed',sans-serif; }
+.frame { position:relative; overflow:hidden; background:radial-gradient(90% 60% at 80% 0%, rgba(224,37,27,.28), transparent 60%), var(--night); }
+.grain { position:absolute; inset:0; background-image:repeating-linear-gradient(115deg, rgba(255,255,255,.018) 0 2px, transparent 2px 9px); pointer-events:none; }
+.logo { height:110px; display:block; }
+.red { color:var(--red); }
+.kicker { font-weight:600; letter-spacing:.18em; text-transform:uppercase; color:var(--slate); }
+
+/* ---------- Compo (1080 x 1350) ---------- */
+.compo { width:1080px; height:1350px; padding:56px 64px; display:flex; flex-direction:column; }
+.compo header { display:flex; justify-content:space-between; align-items:flex-start; }
+.compo h1 { font-weight:900; font-size:132px; line-height:.86; letter-spacing:-.01em; text-transform:uppercase; }
+.compo .match { margin-top:18px; font-size:34px; font-weight:600; }
+.compo .match span { color:var(--slate); font-weight:500; }
+.pitch { position:relative; flex:1; margin:34px 0 26px; border-radius:28px; background:linear-gradient(#15201A,#101812); border:2px solid rgba(242,234,216,.12); overflow:hidden; }
+.pitch .lines { position:absolute; inset:0; }
+.player { position:absolute; width:190px; margin-left:-95px; display:flex; flex-direction:column; align-items:center; gap:6px; }
+.player svg { width:84px; height:84px; filter:drop-shadow(0 8px 10px rgba(0,0,0,.45)); }
+.player .name { font-size:31px; font-weight:800; text-transform:uppercase; letter-spacing:.02em; text-align:center; line-height:1; text-shadow:0 2px 8px rgba(0,0,0,.6); }
+.player.cap .name::after { content:' (C)'; color:var(--red); font-size:22px; }
+.compo footer { display:flex; justify-content:space-between; align-items:flex-end; gap:24px; }
+.bench { font-size:24px; color:var(--slate); max-width:720px; line-height:1.25; }
+.bench b { color:var(--cream); font-weight:700; letter-spacing:.08em; }
+.tag { font-size:30px; font-weight:800; letter-spacing:.06em; }
+
+/* ---------- Affiche (1080 x 1920) ---------- */
+.affiche { width:1080px; height:1920px; padding:80px 72px; display:flex; flex-direction:column; }
+.affiche .top { display:flex; justify-content:space-between; align-items:center; }
+.affiche .comp { font-size:34px; }
+.affiche .derby { margin-top:230px; font-size:48px; font-weight:700; letter-spacing:.3em; color:var(--red); text-transform:uppercase; }
+.affiche .teams { margin-top:20px; font-weight:900; text-transform:uppercase; line-height:.84; }
+.affiche .teams .t1 { font-size:200px; color:var(--slate); }
+.affiche .teams .vs { font-size:80px; color:var(--red); margin:18px 0 10px; display:flex; align-items:center; gap:24px; }
+.affiche .teams .vs::after { content:''; flex:1; height:6px; background:linear-gradient(90deg,var(--red),transparent); border-radius:3px; }
+.affiche .teams .t2 { font-size:236px; }
+.affiche .when { margin-top:56px; display:flex; gap:20px; flex-wrap:wrap; }
+.affiche .pill { font-size:40px; font-weight:700; padding:12px 28px; border-radius:999px; border:2px solid rgba(242,234,216,.25); }
+.affiche .pill.solid { background:var(--red); border-color:var(--red); color:#fff; }
+.affiche .questions { margin-top:auto; }
+.affiche .questions h2 { font-size:76px; font-weight:900; text-transform:uppercase; line-height:.95; }
+.affiche .questions ol { list-style:none; margin-top:28px; display:flex; flex-direction:column; gap:14px; counter-reset:q; }
+.affiche .questions li { counter-increment:q; font-family:Saira,sans-serif; font-size:38px; font-weight:500; display:flex; gap:20px; align-items:baseline; }
+.affiche .questions li::before { content:counter(q); font-family:'Saira Condensed'; font-weight:900; font-size:46px; color:var(--red); width:34px; flex:none; }
+.affiche .spark { position:absolute; right:-260px; top:1020px; width:620px; height:620px; border-radius:50%; background:radial-gradient(circle, rgba(255,150,60,.55) 0, rgba(224,37,27,.25) 30%, transparent 65%); }
+.affiche .foot { margin-top:56px; display:flex; justify-content:space-between; font-size:30px; color:var(--slate); letter-spacing:.06em; }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+// Données passées dans l'URL : ?d=<JSON encodé en base64 UTF-8>
+const raw = new URLSearchParams(location.search).get('d')
+const data = JSON.parse(decodeURIComponent(escape(atob(raw))))
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]))
+
+const shirt = (body, sleeve) => `<svg viewBox="0 0 100 100" aria-hidden="true">
+  <path d="M32 10 L18 16 L4 34 L18 46 L24 40 L24 92 L76 92 L76 40 L82 46 L96 34 L82 16 L68 10 Q50 22 32 10 Z" fill="${body}"/>
+  <path d="M18 16 L4 34 L18 46 L24 40 L24 22 Z M82 16 L96 34 L82 46 L76 40 L76 22 Z" fill="${sleeve}"/>
+  <path d="M38 11 Q50 19 62 11" stroke="${sleeve}" stroke-width="4" fill="none"/>
+</svg>`
+
+// Positions par système (x en %, y en % depuis le haut ; l'attaque en haut)
+const FORMATIONS = {
+  '4-2-3-1': [[50,88],[84,68],[62,72],[38,72],[16,68],[64,51],[36,51],[82,30],[50,32],[18,30],[50,11]],
+  '4-3-3':   [[50,88],[84,68],[62,72],[38,72],[16,68],[72,47],[50,52],[28,47],[80,18],[50,13],[20,18]],
+}
+const pitchLines = `<svg class="lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+  <g fill="none" stroke="rgba(242,234,216,.14)" stroke-width=".35" vector-effect="non-scaling-stroke">
+    <rect x="4" y="3" width="92" height="94" rx="1"/>
+    <line x1="4" y1="50" x2="96" y2="50"/>
+    <ellipse cx="50" cy="50" rx="13" ry="9"/>
+    <rect x="25" y="3" width="50" height="15"/><rect x="38" y="3" width="24" height="6"/>
+    <rect x="25" y="82" width="50" height="15"/><rect x="38" y="91" width="24" height="6"/>
+  </g></svg>`
+
+function compo(d) {
+  const pos = FORMATIONS[d.formation] || FORMATIONS['4-3-3']
+  const players = d.xi.map((p, i) => `<div class="player${p.cap ? ' cap' : ''}" style="left:${pos[i][0]}%;top:calc(${pos[i][1]}% - 52px)">
+      ${i === 0 ? shirt('#F2C230', '#1B1E26') : shirt('#D0101E', '#FFFFFF')}
+      <div class="name">${esc(p.name)}</div></div>`).join('')
+  return `<div class="frame compo"><div class="grain"></div>
+    <header><div>
+      <div class="kicker">${esc(d.formation)} · ${esc(d.competition)}</div>
+      <h1>${d.official ? 'Compo<br><span class="red">officielle</span>' : 'Compo<br><span class="red">probable</span>'}</h1>
+      <div class="match">${esc(d.home)} – ${esc(d.away)} <span>· ${esc(d.date)} · ${esc(d.time)}</span></div>
+    </div><img class="logo" src="${d.logo}" alt=""></header>
+    <div class="pitch">${pitchLines}${players}</div>
+    <footer>
+      <div class="bench">${d.bench && d.bench.length ? `<b>REMPLAÇANTS</b><br>${d.bench.map(esc).join(' · ')}` : ''}</div>
+      <div class="tag">#COYG <span class="red">🔥</span></div>
+    </footer></div>`
+}
+
+function affiche(d) {
+  return `<div class="frame affiche"><div class="grain"></div><div class="spark"></div>
+    <div class="top"><img class="logo" src="${d.logo}" alt=""><div class="kicker comp">${esc(d.competition)}</div></div>
+    <div class="derby">${esc(d.label)}</div>
+    <div class="teams"><div class="t1">${esc(d.home)}</div><div class="vs">vs</div><div class="t2">${esc(d.away)}</div></div>
+    <div class="when"><span class="pill solid">${esc(d.date)}</span><span class="pill">${esc(d.time)}</span><span class="pill">${esc(d.venue)}</span></div>
+    <div class="questions"><h2>${esc(d.questionsTitle)}</h2><ol>${d.questions.map((q) => `<li>${esc(q)}</li>`).join('')}</ol></div>
+    <div class="foot"><span>THE SPARK BEFORE THE SHOT.</span><span>#COYG</span></div></div>`
+}
+
+document.getElementById('out').innerHTML = data.type === 'compo' ? compo(data) : affiche(data)
+document.fonts.ready.then(() => { document.body.dataset.ready = '1' })
+</script>
+</body>
+</html>

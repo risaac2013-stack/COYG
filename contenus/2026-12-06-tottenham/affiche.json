@@ -1,0 +1,17 @@
+{
+  "type": "affiche",
+  "label": "North London Derby",
+  "competition": "Premier League",
+  "home": "Tottenham",
+  "away": "Arsenal",
+  "date": "Dim. 6 déc.",
+  "time": "17h30",
+  "venue": "Tottenham Hotspur Stadium",
+  "questionsTitle": "4 questions avant le derby",
+  "questions": [
+    "Eze, nouvelle prestation hors normes ?",
+    "Rice de retour pour remettre de l'ordre ?",
+    "À ses côtés : Guimarães, Lewis-Skelly ou Merino ?",
+    "Devant : Havertz ou Gyökeres ?"
+  ]
+}
