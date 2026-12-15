@@ -6,7 +6,7 @@ import { START_YEAR, roundRobin } from './gen.js';
 import { runQuick, runLite } from './engine.js';
 import { shuffle, chance, clamp, money } from './util.js';
 import {
-  userClub, aiSide, userSide, applyMatch, summarizeMatch, push, newsLine, attendance, yearLabel,
+  userClub, aiSide, userSide, applyMatch, summarizeMatch, push, newsLine, attendance, yearLabel, moment,
 } from './game.js';
 
 export const PRE = 14; // deux semaines de préparation
@@ -245,6 +245,7 @@ function afterRound(g, comp, i) {
     newsLine(g, `${wc.name} remporte la ${comp.name}.`);
     if (comp.winner === g.user) {
       g.manager.trophies.push(`${comp.name} ${yearLabel(g)}`);
+      moment(g, { kind: 'trophy', name: comp.name, ucl: comp.kind === 'ucl' });
       g.board.conf = clamp(g.board.conf + (comp.kind === 'ucl' ? 25 : 12), 0, 100);
       if (comp.kind === 'ucl') pay(g, g.user, UCL.title);
       push(g, 'board', `${comp.name} : c'est à vous`, `${uc.name} gagne la ${comp.name}. La direction est aux anges.`, { good: true, stop: true });

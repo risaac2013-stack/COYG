@@ -7,7 +7,7 @@ mkdirSync('dist', { recursive: true });
 execSync('npx tailwindcss -c tailwind.config.cjs -i src/styles.css -o dist/app.css --minify', { stdio: 'inherit' });
 const r = await build({
   entryPoints: ['src/main.jsx'], bundle: true, minify: true, format: 'iife', write: false,
-  jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' }, target: ['es2020'], legalComments: 'none',
+  jsx: 'automatic', loader: { '.mp3': 'base64' }, define: { 'process.env.NODE_ENV': '"production"' }, target: ['es2020'], legalComments: 'none',
 });
 const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const font = (f) => readFileSync('assets/fonts/' + f).toString('base64');

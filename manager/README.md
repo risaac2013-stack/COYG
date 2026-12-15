@@ -43,6 +43,22 @@ Six onglets (Accueil, Effectif, Tactique, Matchs, Mercato, Club). À l'horizonta
 côte à côte (`Panes`) et chaque panneau défile seul : pas de page qui défile. En portrait, les mêmes panneaux
 passent en sous-onglets. Les fiches (joueur, négociation) s'ouvrent en tiroir à droite en paysage.
 
+## Moments et sons
+
+Les grands moments ouvrent une fenêtre plein écran, une à la fois, gardées dans `g.pops` (file de 6 au plus) :
+
+- **Bienvenue** à la signature au club (et à chaque nouveau poste) : objectif, budget, premier match, joueur phare.
+- **Officiel** à chaque arrivée (transfert ou prêt) et **Vendu** à chaque vente.
+- **Trophée** quand l'utilisateur gagne le championnat, une coupe ou la LdC.
+- **Coup de sifflet final** après chaque match : score, buteurs et la coupure de presse du lendemain
+  (*Le Coup Franc*, journal fictif) avec titre, chapô, récit des buts, chiffres, citation de l'entraîneur et notes.
+
+Six bruitages courts (sifflet, triple coup de sifflet final, clameur, déception, flashs, chant de tribune) ont été
+générés avec ElevenLabs, compressés en mp3 mono et embarqués dans le fichier (`assets/sfx/`). Ils passent par
+Web Audio, débloqué au premier toucher. En direct : sifflet au coup d'envoi et à la pause, clameur ou soupir à chaque
+but, triple sifflet à la fin. Le son se coupe depuis l'icône haut-parleur (fenêtres, match en direct) ou dans
+Club › Réglages ; le choix est gardé dans `localStorage`.
+
 ## Architecture des données
 
 Un seul objet `g` (sérialisable en JSON) décrit toute la carrière :
@@ -70,8 +86,10 @@ Un seul objet `g` (sérialisable en JSON) décrit toute la carrière :
 - `src/game.js` : saison, jours (`advanceDay`, séances, récupération), semaine, finances, mercato IA, direction, FFP, fin de saison, montées et descentes, limogeage.
 - `src/comps.js` : dates, coupes nationales, Ligue des champions, calendrier de l'utilisateur, primes.
 - `src/market.js` : négociation en deux temps (club puis agent) avec délai de réponse, clause, surenchère, échanges, prêts, prolongations.
+- `src/press.js` : coupure de presse générée à partir des faits du match (modèles choisis selon la situation).
+- `src/sfx.js` : bruitages (chargement, volume, coupure du son).
 - `src/save.js` : sauvegarde compacte (`compact` / `hydrate`).
-- `src/ui/*` : écrans. `kit.jsx` porte les composants du design system (jetons, étincelle, boutons pilule) et la mise en page (`Panel`, `Panes`, tiroir).
+- `src/ui/*` : écrans. `kit.jsx` porte les composants du design system (jetons, étincelle, boutons pilule) et la mise en page (`Panel`, `Panes`, tiroir). `Moments.jsx` affiche les fenêtres de célébration et de résultat.
 
 ## Design
 

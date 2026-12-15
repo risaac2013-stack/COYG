@@ -2,7 +2,7 @@
 import { AGENTS, ROLES } from './data.js';
 import { ovrForRep, START_YEAR } from './gen.js';
 import { value, ovr, rawAt, demandFor, preferredYears, expectedRole, fullName, longName, marketWage } from './player.js';
-import { squadOf, userClub, wageBill, isWindow, transferPlayer, push, simClubs, windows, dirty } from './game.js';
+import { squadOf, userClub, wageBill, isWindow, transferPlayer, push, simClubs, windows, dirty, moment } from './game.js';
 import { rnd, chance, clamp, money, rint } from './util.js';
 
 export function askingPrice(g, p) {
@@ -268,6 +268,7 @@ function finalizeContract(g, t, c, agentFee) {
   g.tactic.coh = clamp(g.tactic.coh - 3, 0, 100);
   push(g, 'transfer', `${fullName(p)} signe`, `${longName(p)} (${ovr(p)}) arrive${fee ? ` de ${fromName} pour ${money(fee)}` : ' libre'}. ${c.years} an${c.years > 1 ? 's' : ''}, ${money(c.wage)}/sem.${swapP ? ` ${longName(swapP)} fait le chemin inverse.` : ''}`, { good: true });
   g.news.unshift({ id: 'n' + Date.now(), text: `${longName(p)} : ${fromName} → ${uc.name}${fee ? ` (${money(fee)})` : ' (libre)'}.`, season: g.season, md: g.md });
+  moment(g, { kind: 'signing', pid: p.id, from: fromName, fee, years: c.years, wage: c.wage, swap: swapP ? swapP.id : null });
 }
 
 function finalizeLoanIn(g, t) {
@@ -278,6 +279,7 @@ function finalizeLoanIn(g, t) {
   dirty(g);
   g.tactic.coh = clamp(g.tactic.coh - 2, 0, 100);
   t.log.push({ who: 'agent', text: 'Il a hâte de jouer chez vous.' });
+  moment(g, { kind: 'signing', pid: p.id, from: g.clubs[p.club].name, loan: true, pct: t.loanPct || 0.5 });
   push(g, 'transfer', `${fullName(p)} arrive en prêt`, `Prêté par ${g.clubs[p.club].name} jusqu'à l'été. Vous payez ${Math.round((t.loanPct || 0.5) * 100)} % du salaire.`, { good: true });
 }
 

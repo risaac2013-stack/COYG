@@ -43,3 +43,15 @@ select { background-color: #1B2450; }
 .typing i:nth-child(3) { animation-delay: .4s; }
 @keyframes typing { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .typing i { animation: none; } }
+/* Moments : éclats, flash photo, tampon, coupure de presse */
+.burst .ray { position: absolute; left: 50%; top: 50%; width: 3px; height: 16px; margin: -8px 0 0 -1.5px; border-radius: 2px; opacity: 0; animation: ray .95s cubic-bezier(.15,.7,.3,1) forwards; }
+@keyframes ray { 0% { opacity: 0; transform: rotate(var(--a)) translateY(-18px) scaleY(.3); } 25% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--r) * -1)) scaleY(1); } }
+.flash { animation: flash 1s ease-out forwards; opacity: 0; }
+@keyframes flash { 0% { opacity: 0; } 6% { opacity: .9; } 14% { opacity: 0; } 26% { opacity: .75; } 34% { opacity: 0; } 50% { opacity: .5; } 58%, 100% { opacity: 0; } }
+.stamp { animation: stamp .42s cubic-bezier(.3,1.5,.5,1) .35s both; transform: rotate(-8deg); }
+@keyframes stamp { from { opacity: 0; transform: scale(2.4) rotate(-16deg); } to { opacity: 1; transform: scale(1) rotate(-8deg); } }
+.crest-in { animation: crestIn .6s cubic-bezier(.3,1.4,.5,1) both; }
+@keyframes crestIn { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+.clip-in { animation: clipIn .5s cubic-bezier(.2,.8,.2,1) .45s both; transform: rotate(-.6deg); }
+@keyframes clipIn { from { opacity: 0; transform: translateY(28px) rotate(1.5deg); } to { opacity: 1; transform: rotate(-.6deg); } }
+@media (prefers-reduced-motion: reduce) { .burst, .flash { display: none; } .stamp, .crest-in, .clip-in, .pop-in, .score-pop { animation: none !important; } }

@@ -102,6 +102,7 @@ export function startCareer(world, { userClubId, managerName, custom }) {
   for (const c of simClubs(g)) setBudgets(g, c, true);
   for (const p of squadOf(g, uc.id)) { p.role = expectedRole(p, squadOf(g, uc.id)); p.happy = rint(60, 80); }
   startSeason(g, true);
+  moment(g, { kind: 'welcome', cid: uc.id });
   return g;
 }
 
@@ -200,6 +201,13 @@ function setObjective(g) {
 export function push(g, type, title, body, extra = {}) {
   g.inbox.unshift({ id: uid('m'), type, title, body, season: g.season, md: g.md, day: g.day || 0, read: false, ...extra });
   if (g.inbox.length > 80) g.inbox.length = 80;
+}
+// Moments à fêter à l'écran (signature, résultat, trophée...). File courte, vidée par l'interface.
+export function moment(g, m, at) {
+  const list = g.pops || (g.pops = []);
+  const item = { id: uid('p'), day: g.day || 0, ...m };
+  if (at == null || at >= list.length) list.push(item); else list.splice(at, 0, item);
+  if (list.length > 6) list.splice(0, list.length - 6);
 }
 export function newsLine(g, text) { news(g, text); }
 function news(g, text) {
@@ -772,6 +780,7 @@ export function respondOffer(g, offerId, action, counter) {
   if (action === 'accept') {
     o.status = 'accepted';
     sellToAI(g, p.id, b.id, o.fee);
+    moment(g, { kind: 'sale', pid: p.id, to: b.id, fee: o.fee });
     return { msg: `${fullName(p)} part à ${b.name} pour ${money(o.fee)}.`, ok: true };
   }
   if (action === 'reject') {
@@ -801,7 +810,7 @@ function counterReply(g, o, counter) {
   if (!p || p.club !== g.user || o.status !== 'open') { o.status = 'closed'; return { msg: '' }; }
   {
     o.round++;
-    if (counter <= o.max) { o.fee = counter; o.status = 'accepted'; sellToAI(g, p.id, b.id, counter); return { msg: `${b.name} paie ${money(counter)}. ${fullName(p)} fait ses valises.`, ok: true }; }
+    if (counter <= o.max) { o.fee = counter; o.status = 'accepted'; sellToAI(g, p.id, b.id, counter); moment(g, { kind: 'sale', pid: p.id, to: b.id, fee: counter }); return { msg: `${b.name} paie ${money(counter)}. ${fullName(p)} fait ses valises.`, ok: true }; }
     if (o.round >= 2 || counter > o.max * 1.35) { o.status = 'withdrawn'; return { msg: `${b.name} se retire.` }; }
     o.fee = Math.round(((o.fee + o.max) / 2) / 1e4) * 1e4;
     return { msg: `${b.name} remonte à ${money(o.fee)}.` };
@@ -967,6 +976,7 @@ export function takeJob(g, cid) {
   setObjective(g);
   g.phase = g.md >= g.weeks ? 'end' : g.md === 0 ? 'pre' : 'season';
   if (g.phase === 'end') endSeason(g);
+  moment(g, { kind: 'welcome', cid: uc.id, job: true });
   push(g, 'info', `Nouveau banc : ${uc.name}`, `Vous rebondissez à ${uc.name}, en ${leagueOf(g, uc.id).name}. La direction veut ceci : ${g.board.objLabel.toLowerCase()}.`);
   g.jobOffers = null;
 }

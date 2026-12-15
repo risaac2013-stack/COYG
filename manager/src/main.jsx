@@ -9,6 +9,8 @@ import { MatchTab } from './ui/Match.jsx';
 import { Transfers, NegotiationSheet } from './ui/Transfers.jsx';
 import { Club } from './ui/Club.jsx';
 import { EndSeason, Sacked } from './ui/EndSeason.jsx';
+import { Moments } from './ui/Moments.jsx';
+import { unlock } from './sfx.js';
 import { userClub, yearLabel, isWindow, leagueOf, advanceDay } from './game.js';
 import { todayMatch, nextUserMatch, fmtDate } from './comps.js';
 import { money } from './util.js';
@@ -77,6 +79,8 @@ function App({ initial }) {
     return () => clearTimeout(t);
   }, [g]);
   useEffect(() => { try { localStorage.setItem(KEY + '-tab', tab); } catch {} }, [tab]);
+  // Le navigateur ne joue un son qu'après un geste : on déverrouille l'audio au premier contact
+  useEffect(() => { const f = () => unlock(); window.addEventListener('pointerdown', f); window.addEventListener('keydown', f); return () => { window.removeEventListener('pointerdown', f); window.removeEventListener('keydown', f); }; }, []);
   useEffect(() => { window.claude?.hot?.snapshot?.(() => gRef.current); }, []);
 
   const confirm = (title, text, onOk, opts = {}) => setConfirm({ title, text, onOk, ...opts });
@@ -149,6 +153,7 @@ function App({ initial }) {
       </div>
       {g.phase === 'end' && g.summary && <EndSeason />}
       {g.phase === 'sacked' && <Sacked />}
+      <Moments />
       <PlayerSheet pid={playerId} onClose={() => setPlayerId(null)} />
       <NegotiationSheet pid={talkId} onClose={() => setTalkId(null)} />
       <Confirm state={confirmState} close={() => setConfirm(null)} />

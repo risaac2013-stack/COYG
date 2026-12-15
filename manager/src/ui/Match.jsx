@@ -1,6 +1,18 @@
 import React, { useEffect, useReducer, useRef, useState } from 'react';
 import { useGame, Crest, Btn, Seg, Icon, Bar, PosTag, Ovr, Empty, Spark, Panel, Panes } from './kit.jsx';
-import { userClub, prepareUserMatch, playToday, table, squadOf, validateLineup, autoLineup } from '../game.js';
+import { userClub, prepareUserMatch, playToday, table, squadOf, validateLineup, autoLineup, moment } from '../game.js';
+import { pressReport } from '../press.js';
+import { play } from '../sfx.js';
+import { SoundToggle } from './Moments.jsx';
+
+// Joue le match du jour et met en file le pop-up du résultat (avant un éventuel trophée gagné dans la foulée)
+function playAndReport(d, m, live) {
+  const n = d.pops?.length || 0;
+  playToday(d, m);
+  const lm = d.lastMatch;
+  if (lm) moment(d, { kind: 'result', lm, press: pressReport(d, lm), live }, n);
+  return lm;
+}
 import { stepMinute, doSub, teamTalk, refresh, runQuick, createMatch } from '../engine.js';
 import { teamLevel } from '../gen.js';
 import { ovr, ovrAt, fullName } from '../player.js';
@@ -253,13 +265,23 @@ function Live() {
     force();
   };
   const validate = () => {
-    const lm = act((d) => { playToday(d, m); return d.lastMatch; });
+    act((d) => playAndReport(d, m, true));
     setLive(null);
-    const my = me.goals, op = opp.goals;
-    const won = lm?.pens ? lm.pens === 'gagnés' : my > op;
-    const lost = lm?.pens ? lm.pens === 'perdus' : my < op;
-    toast(lm?.pens ? `Qualification ${won ? 'aux tirs au but' : 'perdue aux tirs au but'}.` : won ? 'Victoire. Ça chante dans le vestiaire.' : lost ? 'Défaite. Il va falloir réagir.' : 'Match nul.', won ? 'good' : lost ? 'bad' : undefined);
   };
+  // Sons du direct : coup d'envoi, mi-temps, buts, coup de sifflet final
+  const heard = useRef(-1);
+  useEffect(() => {
+    if (heard.current < 0) { heard.current = m.events.length; play('whistle'); return; }
+    const fresh = m.events.slice(heard.current);
+    heard.current = m.events.length;
+    if (fresh.length > 6) { if (m.done) play('whistleEnd'); return; }
+    const mySide = m.home.user ? 'h' : 'a';
+    for (const e of fresh) {
+      if (e.type === 'goal') play(e.side === mySide ? 'cheer' : 'groan', { vol: e.side === mySide ? 0.75 : 0.5, max: 3 });
+      else if (e.type === 'ht') play('whistle');
+      else if (e.type === 'ft') play('whistleEnd');
+    }
+  });
   const setT = (k, v) => { me.tactic[k] = v; refresh(m); force(); };
   const minLabel = m.done ? 'Terminé' : m.pendingTalk ? 'Mi-temps' : m.min > 90 ? `90+${m.min - 90}'` : m.half === 1 && m.min > 45 ? `45+${m.min - 45}'` : `${m.min}'`;
   const possH = m.ticks ? Math.round((m.possH / m.ticks) * 100) : 50;
@@ -267,7 +289,7 @@ function Live() {
   const tm = todayMatch(g);
 
   const feed = (
-    <Panel title={tm?.label || 'En direct'} right={<span className="text-muted font-semibold">Rien n'est sauvegardé avant validation</span>} body="p-2 flex flex-col">
+    <Panel title={tm?.label || 'En direct'} right={<><span className="text-muted font-semibold portrait:hidden">Rien n'est sauvegardé avant validation</span><SoundToggle className="text-muted" /></>} body="p-2 flex flex-col">
       <Scoreboard g={g} home={m.home.cid} away={m.away.cid} hg={m.home.goals} ag={m.away.goals} min={minLabel} />
       {!m.done ? (
         <div className="flex gap-1.5 mt-2 items-center">
@@ -374,10 +396,7 @@ export function MatchTab() {
   const players = Object.fromEntries(squadOf(g, g.user).map((p) => [p.id, p]));
 
   const quick = () => {
-    const lm = act((d) => { const s = prepareUserMatch(d); const m = runQuick(s.home, s.away); playToday(d, m); return d.lastMatch; });
-    if (!lm) return;
-    const my = lm.home === g.user ? lm.hg : lm.ag, op = lm.home === g.user ? lm.ag : lm.hg;
-    toast(`${lm.hg}–${lm.ag}${lm.pens ? `, tirs au but ${lm.pens}` : ''}`, (lm.pens ? lm.pens === 'gagnés' : my > op) ? 'good' : (lm.pens ? lm.pens === 'perdus' : my < op) ? 'bad' : undefined);
+    act((d) => { const s = prepareUserMatch(d); const m = runQuick(s.home, s.away); return playAndReport(d, m, false); });
   };
   const startLive = () => {
     const s = act((d) => prepareUserMatch(d));

@@ -8,6 +8,7 @@ import { compact, hydrate } from '../save.js';
 import { money } from '../util.js';
 import { PlayerRow } from './Squad.jsx';
 import { DemoCard } from './Home.jsx';
+import { SoundToggle } from './Moments.jsx';
 
 function Lines({ items, total, color }) {
   const max = Math.max(1, ...items.map((i) => Math.abs(i[1])));
@@ -217,6 +218,11 @@ function Settings() {
         <Btn small kind="ghost" className="mt-3 w-full" onClick={async () => { try { await navigator.clipboard.writeText(JSON.stringify(compact(g))); toast('Copié.', 'good'); } catch { toast('Le navigateur refuse la copie ici.', 'bad'); } }}>Copier ma partie</Btn>
         <textarea id="import-save" value={txt} onChange={(e) => setTxt(e.target.value)} placeholder="Collez une partie ici" className="mt-2 w-full h-20 rounded-[18px] bg-deep p-3 text-[13px] placeholder:text-muted" />
         <Btn small kind="ghost" className="mt-2 w-full" disabled={!txt.trim()} onClick={() => { try { const ng = JSON.parse(txt); if (!ng.user || !ng.players || !ng.leagues) throw 0; replace(hydrate(ng)); setTxt(''); toast('Partie chargée.', 'good'); } catch { toast('Ce texte n\'est pas une partie valide.', 'bad'); } }}>Charger</Btn>
+      </Card>
+      <Card>
+        <div className="font-display text-[16px] leading-none">Son</div>
+        <p className="text-[13px] text-muted mt-2 font-semibold">Coups de sifflet, clameurs du stade, flashs des photographes.</p>
+        <SoundToggle label className="mt-3 h-9 px-3 rounded-full border border-cream/30" />
       </Card>
       <Card>
         <div className="font-display text-[16px] leading-none">Mode démo</div>

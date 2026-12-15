@@ -71,12 +71,13 @@ export function DemoCard() {
       simWeek(d);
       n++;
       if (n % 3 === 0) {
-        replace(d); d = structuredClone(d);
+        d.pops = []; replace(d); d = structuredClone(d);
         const W = d.weeks || 38;
         setBusy(kind === 'multi' ? Math.min(99, Math.round(((d.season - s0) * W + d.md) / (3 * W) * 100)) : Math.round(d.md / W * 100));
         await new Promise((r) => setTimeout(r, 0));
       }
     }
+    d.pops = [];
     replace(d);
     setBusy(null);
     const h = d.history.slice(-3).map((x) => `${x.label} : ${x.pos}e en ${LEAGUES[x.lg].short}`).join(' · ');
