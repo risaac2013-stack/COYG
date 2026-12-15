@@ -119,21 +119,21 @@ export function Stars({ value, size = 13 }) {
 
 export function Ovr({ v, size = 'md' }) {
   const c = v >= 80 ? 'text-yellow' : v >= 60 ? 'text-cream' : 'text-muted';
-  const s = size === 'lg' ? 'text-[44px]' : size === 'sm' ? 'text-[19px]' : 'text-[27px]';
+  const s = size === 'lg' ? 'text-[36px]' : size === 'sm' ? 'text-[16px]' : 'text-[20px]';
   return <span className={`font-display tabular-nums leading-none ${c} ${s}`}>{v}</span>;
 }
 
 const POS_COL = { G: 'bg-yellow text-navy', D: 'bg-cream text-navy', M: 'bg-tile text-cream', A: 'bg-red text-cream' };
 export function PosTag({ pos, line }) {
-  return <span className={`inline-flex items-center justify-center rounded-full px-2 h-6 min-w-[40px] text-[11px] font-extrabold tracking-wider ${POS_COL[line] || 'bg-tile text-cream'}`}>{pos}</span>;
+  return <span className={`inline-flex items-center justify-center rounded-full px-1.5 h-5 min-w-[34px] text-[10px] font-extrabold tracking-wide ${POS_COL[line] || 'bg-tile text-cream'}`}>{pos}</span>;
 }
 
 export function Seg({ value, onChange, options, small }) {
   return (
-    <div className="flex p-1 rounded-full bg-deep gap-1 overflow-x-auto no-scrollbar">
+    <div className="flex p-0.5 rounded-full bg-deep gap-0.5 overflow-x-auto no-scrollbar shrink-0">
       {options.map(([k, label]) => (
         <button key={k} onClick={() => onChange(k)}
-          className={`flex-1 min-w-max whitespace-nowrap rounded-full px-3.5 ${small ? 'min-h-[36px] text-[13px]' : 'min-h-[40px] text-[14px]'} font-bold transition ${value === k ? 'bg-yellow text-navy' : 'text-muted'}`}>
+          className={`flex-1 min-w-max whitespace-nowrap rounded-full px-3 ${small ? 'min-h-[28px] text-[12px]' : 'min-h-[32px] text-[13px]'} font-bold transition ${value === k ? 'bg-yellow text-navy' : 'text-muted'}`}>
           {label}
         </button>
       ))}
@@ -143,7 +143,7 @@ export function Seg({ value, onChange, options, small }) {
 
 export function Chip({ active, onClick, children }) {
   return (
-    <button onClick={onClick} className={`shrink-0 rounded-full px-3.5 min-h-[36px] text-[13px] font-bold transition ${active ? 'bg-cream text-navy' : 'bg-surface text-muted'}`}>{children}</button>
+    <button onClick={onClick} className={`shrink-0 rounded-full px-3 min-h-[28px] text-[12px] font-bold transition ${active ? 'bg-cream text-navy' : 'bg-surface text-muted'}`}>{children}</button>
   );
 }
 
@@ -157,14 +157,44 @@ const TONE = {
 };
 export function Card({ children, className = '', onClick, tone = 'base' }) {
   const C = onClick ? 'button' : 'div';
-  return <C onClick={onClick} className={`relative block w-full text-left rounded-tile p-4 overflow-hidden ${TONE[tone]} ${onClick ? 'active:scale-[.99] transition' : ''} ${className}`}>{children}</C>;
+  return <C onClick={onClick} className={`relative block w-full text-left rounded-[12px] p-3 overflow-hidden ${TONE[tone]} ${onClick ? 'active:scale-[.99] transition' : ''} ${className}`}>{children}</C>;
 }
 
 export function Title({ children, right }) {
   return (
-    <div className="flex items-end justify-between mt-7 mb-2.5 px-1 gap-3">
-      <h2 className="font-display text-[23px] leading-none text-cream min-w-0 truncate">{children}</h2>
-      {right && <div className="shrink-0 whitespace-nowrap">{right}</div>}
+    <div className="flex items-end justify-between mt-3 mb-1.5 px-0.5 gap-3">
+      <h2 className="font-display text-[15px] leading-none text-cream/90 min-w-0 truncate">{children}</h2>
+      {right && <div className="shrink-0 whitespace-nowrap text-[12px]">{right}</div>}
+    </div>
+  );
+}
+
+// Bloc d'écran : en-tête fin, corps qui défile seul
+export function Panel({ title, right, children, className = '', body = '', tone = 'base' }) {
+  return (
+    <section className={`flex-1 flex flex-col min-h-0 rounded-[12px] overflow-hidden ${TONE[tone]} ${className}`}>
+      {(title || right) && (
+        <header className="flex items-center justify-between gap-2 px-3 h-9 shrink-0 border-b border-line/70">
+          <h2 className="font-display text-[14px] leading-none truncate">{title}</h2>
+          {right && <div className="shrink-0 flex items-center gap-1.5 text-[12px]">{right}</div>}
+        </header>
+      )}
+      <div className={`flex-1 min-h-0 overflow-y-auto ${body || 'p-2.5'}`}>{children}</div>
+    </section>
+  );
+}
+
+// Paysage : panneaux côte à côte. Portrait : les mêmes panneaux en onglets.
+export function Panes({ items, cols, initial }) {
+  const list = items.filter(Boolean);
+  const [cur, setCur] = useState(initial || list[0]?.k);
+  const active = list.some((x) => x.k === cur) ? cur : list[0]?.k;
+  return (
+    <div className="h-full flex flex-col gap-2 min-h-0">
+      {list.length > 1 && <div className="landscape:hidden"><Seg small value={active} onChange={setCur} options={list.map((x) => [x.k, x.label])} /></div>}
+      <div className="flex-1 min-h-0 flex flex-col landscape:grid gap-2" style={{ gridTemplateColumns: cols || `repeat(${list.length}, minmax(0, 1fr))` }}>
+        {list.map((x) => <div key={x.k} className={`min-h-0 flex-1 flex flex-col ${x.k === active ? '' : 'portrait:hidden'}`}>{x.node}</div>)}
+      </div>
     </div>
   );
 }
@@ -179,7 +209,7 @@ export function Btn({ children, onClick, kind = 'primary', disabled, className =
   }[kind];
   return (
     <button disabled={disabled} onClick={onClick}
-      className={`rounded-full font-extrabold ${small ? 'min-h-[38px] px-4 text-[13px]' : 'min-h-[48px] px-5 text-[15px]'} ${k} disabled:opacity-35 active:scale-[.98] transition ${className}`}>
+      className={`rounded-full font-extrabold ${small ? 'min-h-[32px] px-3.5 text-[12px]' : 'min-h-[40px] px-4 text-[14px]'} ${k} disabled:opacity-35 active:scale-[.98] transition ${className}`}>
       {children}
     </button>
   );
@@ -187,20 +217,20 @@ export function Btn({ children, onClick, kind = 'primary', disabled, className =
 
 export function Stat({ label, value, sub, accent, small }) {
   return (
-    <div className="rounded-[18px] bg-surface px-3.5 py-3 min-w-0">
-      <div className="eyebrow text-muted truncate">{label}</div>
-      <div className={`font-display ${small ? 'text-[21px]' : 'text-[26px]'} leading-none mt-1.5 tabular-nums truncate ${accent || 'text-cream'}`}>{value}</div>
-      {sub && <div className="text-[12px] text-muted truncate mt-1">{sub}</div>}
+    <div className="rounded-[10px] bg-surface px-2.5 py-2 min-w-0">
+      <div className="text-[10px] font-bold uppercase tracking-wide text-muted truncate">{label}</div>
+      <div className={`font-display ${small ? 'text-[16px]' : 'text-[19px]'} leading-none mt-1 tabular-nums truncate ${accent || 'text-cream'}`}>{value}</div>
+      {sub && <div className="text-[11px] text-muted truncate mt-0.5">{sub}</div>}
     </div>
   );
 }
 
 export function Empty({ title, text, action }) {
   return (
-    <div className="rounded-tile bg-surface p-6 text-center">
-      <div className="font-display text-[22px]">{title}</div>
-      <p className="text-muted text-[14px] mt-1.5">{text}</p>
-      {action && <div className="mt-4">{action}</div>}
+    <div className="rounded-[12px] p-4 text-center">
+      <div className="font-display text-[16px]">{title}</div>
+      {text && <p className="text-muted text-[13px] mt-1">{text}</p>}
+      {action && <div className="mt-3">{action}</div>}
     </div>
   );
 }
@@ -214,15 +244,14 @@ export function Sheet({ open, onClose, children, title, full }) {
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center" role="dialog" aria-modal="true">
-      <div className="absolute inset-0 bg-deep/75 fade-in" onClick={onClose} />
-      <div className={`relative w-full max-w-[480px] bg-navy rounded-t-board sheet-in flex flex-col ${full ? 'h-[94%]' : 'max-h-[90%]'}`}>
-        <div className="mx-auto mt-2.5 w-10 h-1 rounded-full bg-cream/25" />
-        <div className="flex items-center justify-between px-5 pt-2 pb-2">
-          <div className="font-display text-[24px] leading-none truncate">{title}</div>
-          <button onClick={onClose} className="w-11 h-11 -mr-2 grid place-items-center text-muted" aria-label="Fermer"><Icon name="close" /></button>
+    <div className="fixed inset-0 z-40 flex items-end justify-center landscape:justify-end landscape:items-stretch" role="dialog" aria-modal="true">
+      <div className="absolute inset-0 bg-deep/70 fade-in" onClick={onClose} />
+      <div className={`relative w-full max-w-[520px] bg-navy rounded-t-[18px] landscape:rounded-none landscape:w-[min(520px,64vw)] landscape:h-full landscape:border-l landscape:border-line sheet-in flex flex-col ${full ? 'h-[92%]' : 'max-h-[88%] landscape:max-h-none'}`}>
+        <div className="flex items-center justify-between pl-4 pr-2 h-11 shrink-0 border-b border-line/70">
+          <div className="font-display text-[17px] leading-none truncate">{title}</div>
+          <button onClick={onClose} className="w-10 h-10 grid place-items-center text-muted" aria-label="Fermer"><Icon name="close" size={20} /></button>
         </div>
-        <div className="overflow-y-auto px-5 pb-8 flex-1">{children}</div>
+        <div className="overflow-y-auto px-4 pt-3 pb-6 flex-1">{children}</div>
       </div>
     </div>
   );
@@ -233,12 +262,12 @@ export function Confirm({ state, close }) {
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-5" role="alertdialog" aria-modal="true">
       <div className="absolute inset-0 bg-deep/80 fade-in" onClick={close} />
-      <div className="relative w-full max-w-[400px] rounded-board bg-cream text-navy p-6 pop-in on-light">
-        <div className="font-display text-[28px] leading-none">{state.title}</div>
-        <p className="text-navy/75 mt-3 text-[15px] leading-relaxed">{state.text}</p>
-        <div className="flex gap-2 mt-6">
-          <button className="flex-1 min-h-[48px] rounded-full border border-navy/25 font-extrabold" onClick={close}>Annuler</button>
-          <button className={`flex-1 min-h-[48px] rounded-full font-extrabold ${state.danger ? 'bg-red text-cream' : 'bg-navy text-cream'}`} onClick={() => { close(); state.onOk(); }}>{state.ok || 'Valider'}</button>
+      <div className="relative w-full max-w-[380px] rounded-[16px] bg-cream text-navy p-5 pop-in on-light">
+        <div className="font-display text-[20px] leading-none">{state.title}</div>
+        <p className="text-navy/75 mt-2 text-[14px] leading-snug">{state.text}</p>
+        <div className="flex gap-2 mt-4">
+          <button className="flex-1 min-h-[40px] rounded-full border border-navy/25 font-extrabold text-[14px]" onClick={close}>Annuler</button>
+          <button className={`flex-1 min-h-[40px] rounded-full font-extrabold text-[14px] ${state.danger ? 'bg-red text-cream' : 'bg-navy text-cream'}`} onClick={() => { close(); state.onOk(); }}>{state.ok || 'Valider'}</button>
         </div>
       </div>
     </div>
@@ -247,9 +276,9 @@ export function Confirm({ state, close }) {
 
 export function Toasts({ items }) {
   return (
-    <div className="fixed top-3 inset-x-0 z-[60] flex flex-col items-center gap-2 pointer-events-none px-3">
+    <div className="fixed bottom-16 inset-x-0 landscape:bottom-auto landscape:top-14 landscape:left-auto landscape:right-3 landscape:w-[320px] z-[60] flex flex-col items-center gap-1.5 pointer-events-none px-3 landscape:px-0">
       {items.map((t) => (
-        <div key={t.id} className={`toast-in pointer-events-auto max-w-[440px] w-full rounded-[18px] px-4 py-3 text-[14px] font-bold shadow-soft ${t.kind === 'bad' ? 'bg-red text-cream' : t.kind === 'good' ? 'bg-yellow text-navy' : 'bg-cream text-navy'}`}>
+        <div key={t.id} className={`toast-in pointer-events-auto max-w-[380px] w-full rounded-[12px] px-3.5 py-2 text-[13px] font-bold shadow-soft ${t.kind === 'bad' ? 'bg-red text-cream' : t.kind === 'good' ? 'bg-yellow text-navy' : 'bg-cream text-navy'}`}>
           {t.text}
         </div>
       ))}
@@ -259,14 +288,14 @@ export function Toasts({ items }) {
 
 export function Stepper({ value, onChange, step, min = 0, max = Infinity, format = (v) => v, label }) {
   const set = (v) => onChange(Math.max(min, Math.min(max, Math.round(v / step) * step)));
-  const b = 'w-11 h-11 rounded-full bg-deep text-[18px] font-extrabold text-cream';
+  const b = 'w-9 h-9 rounded-full bg-deep text-[16px] font-extrabold text-cream shrink-0';
   return (
     <div>
-      {label && <div className="eyebrow text-muted mb-1.5">{label}</div>}
-      <div className="flex items-center gap-1.5">
+      {label && <div className="text-[11px] font-bold text-muted mb-1">{label}</div>}
+      <div className="flex items-center gap-1">
         <button className={b} onClick={() => set(value - step * 5)} aria-label="Baisser beaucoup">«</button>
         <button className={b} onClick={() => set(value - step)} aria-label="Baisser">−</button>
-        <div className="flex-1 text-center font-display text-[24px] tabular-nums">{format(value)}</div>
+        <div className="flex-1 text-center font-display text-[19px] tabular-nums">{format(value)}</div>
         <button className={b} onClick={() => set(value + step)} aria-label="Monter">+</button>
         <button className={b} onClick={() => set(value + step * 5)} aria-label="Monter beaucoup">»</button>
       </div>
@@ -285,7 +314,7 @@ export function useToasts() {
 }
 
 export function Row({ children, onClick, className = '' }) {
-  return <button onClick={onClick} className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-[18px] bg-surface text-left active:bg-tile transition ${className}`}>{children}</button>;
+  return <button onClick={onClick} className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] bg-surface text-left active:bg-tile transition ${className}`}>{children}</button>;
 }
 
 // Mot géant ton sur ton, en fond de bloc

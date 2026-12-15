@@ -78,45 +78,46 @@ export function Setup({ onStart }) {
   };
 
   if (step === 0) return (
-    <div className="mx-auto max-w-[480px] min-h-full flex flex-col px-5 pt-8 pb-8 bg-navy">
-      <div className="relative border border-cream/25 rounded-board p-4 pt-9 pb-5 overflow-hidden">
+    <div className="mx-auto max-w-[480px] landscape:max-w-[920px] min-h-full flex flex-col landscape:grid landscape:grid-cols-[1.1fr_1fr] landscape:gap-6 landscape:items-center px-5 pt-6 pb-6 landscape:py-4 bg-navy">
+      <div className="relative border border-cream/25 rounded-[14px] p-4 pt-9 pb-5 landscape:pb-4 overflow-hidden">
         <div className="absolute top-3 left-4 eyebrow text-cream/70">The Gunners Fuse</div>
         <div className="absolute top-3 right-4 eyebrow text-cream/70">Mode carrière</div>
         <Cover />
-        <div className="relative mt-5">
-          <div className="echo text-[118px] -left-2 -top-6">Banc</div>
-          <h1 className="relative font-display text-[76px] leading-[.85]">Vestiaire</h1>
-          <p className="relative text-[17px] text-cream/85 mt-3 leading-snug max-w-[34ch]">Sept championnats, les vrais clubs, un banc de touche. À vous de voir jusqu'où vous les emmenez.</p>
-        </div>
-        <div className="flex items-center justify-between mt-5 eyebrow text-cream/60">
+        <div className="flex items-center justify-between mt-4 eyebrow text-cream/60">
           <span>PL · EFL · L1 · L2 · LaLiga · Serie A · BL</span>
           <span>2026/27</span>
         </div>
       </div>
-      <div className="mt-6 space-y-3">
+      <div className="mt-6 landscape:mt-0 space-y-3">
+        <div className="relative">
+          <h1 className="relative font-display text-[64px] landscape:text-[56px] leading-[.85]">Vestiaire</h1>
+          <p className="relative text-[15px] text-cream/85 mt-2 leading-snug max-w-[34ch]">Sept championnats, les vrais clubs, la Coupe et la Ligue des champions. À vous de voir jusqu'où vous les emmenez.</p>
+        </div>
         <label className="block">
           <span className="eyebrow text-muted">Votre nom sur le banc</span>
           <input id="mgr-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="A. Martin" className="mt-1.5 w-full h-12 rounded-full bg-surface px-5 text-[16px] font-semibold outline-none focus:ring-2 focus:ring-yellow" />
         </label>
         <Btn className="w-full" onClick={() => setStep(1)}>Choisir un club</Btn>
+        <p className="text-[12px] text-muted pt-2 leading-relaxed">Clubs réels. Les joueurs, eux, sont inventés. La partie se sauvegarde dans ce navigateur. Se joue de préférence à l'horizontale.</p>
       </div>
-      <p className="text-[12px] text-muted mt-auto pt-8 leading-relaxed">Clubs réels, effectifs 2025-26. Les joueurs, eux, sont inventés. La partie se sauvegarde toute seule dans ce navigateur.</p>
     </div>
   );
 
   const L = LEAGUES[lg];
   return (
-    <div className="mx-auto max-w-[480px] min-h-full flex flex-col bg-navy">
-      <div className="sticky top-0 z-10 bg-navy/95 backdrop-blur px-4 py-3 flex items-center gap-2 border-b border-line">
-        <button onClick={() => setStep(0)} className="w-11 h-11 -ml-2 grid place-items-center text-muted" aria-label="Retour"><Icon name="back" /></button>
-        <div className="font-display text-[24px] leading-none flex-1">Votre club</div>
-        <button onClick={() => { setWorld(newWorld({})); setSel(null); }} className="text-[13px] text-yellow font-bold min-h-[44px] px-2">Regénérer les effectifs</button>
+    <div className="mx-auto max-w-[480px] landscape:max-w-[1100px] min-h-full landscape:h-full flex flex-col bg-navy">
+      <div className="sticky top-0 z-10 bg-navy/95 backdrop-blur px-4 h-12 shrink-0 flex items-center gap-2 border-b border-line">
+        <button onClick={() => setStep(0)} className="w-10 h-10 -ml-2 grid place-items-center text-muted" aria-label="Retour"><Icon name="back" /></button>
+        <div className="font-display text-[18px] leading-none flex-1">Votre club</div>
+        <button onClick={() => { setWorld(newWorld({})); setSel(null); }} className="text-[12px] text-yellow font-bold min-h-[40px] px-2">Regénérer les effectifs</button>
+        <Btn small className="portrait:hidden" disabled={mode === 'pick' && !sel} onClick={start}>{mode === 'pick' ? (sel ? `Signer à ${world.clubs[sel].name}` : 'Choisissez un club') : 'Fonder le club'}</Btn>
       </div>
-      <div className="px-4 pt-3 pb-32 space-y-3">
+      <div className="px-4 pt-3 pb-28 landscape:pb-3 space-y-3 landscape:space-y-0 landscape:flex-1 landscape:min-h-0 landscape:grid landscape:grid-cols-[280px_minmax(0,1fr)] landscape:gap-4">
+        <div className="space-y-2.5 landscape:overflow-y-auto">
         <Seg value={mode} onChange={setMode} options={[['pick', 'Prendre un club'], ['create', 'Créer le mien']]} />
-        {mode === 'pick' ? (
+        {mode === 'pick' && (
           <>
-            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4">
+            <div className="flex gap-1.5 flex-wrap">
               {COUNTRIES.map(([k, label]) => <Chip key={k} active={cc === k} onClick={() => { setCc(k); setLg(leaguesOf(k)[0]); setSel(null); }}>{label}</Chip>)}
             </div>
             {leaguesOf(cc).length > 1 && <Seg small value={lg} onChange={(v) => { setLg(v); setSel(null); }} options={leaguesOf(cc).map((k) => [k, LEAGUES[k].name])} />}
@@ -124,12 +125,18 @@ export function Setup({ onStart }) {
               <Spark size={16} className="mt-0.5" />
               <p className="text-[13px] text-muted leading-snug">{L.name} : {world.leagues[lg].clubs.length} clubs, {(world.leagues[lg].clubs.length - 1) * 2} journées. {L.tier === 1 ? `${L.rel} descentes.` : `${L.auto} montées directes${L.playoff ? ' et des barrages' : ''}.`}</p>
             </div>
-            <div className="space-y-2">
+          </>
+        )}
+        </div>
+        <div className="landscape:overflow-y-auto landscape:pb-2">
+        {mode === 'pick' ? (
+          <>
+            <div className="grid landscape:grid-cols-2 gap-1.5">
               {clubs.map((c, i) => {
                 const on = sel === c.id;
                 return (
-                  <button key={c.id} onClick={() => setSel(c.id)} className={`w-full flex items-center gap-3 p-3 rounded-[20px] text-left transition ${on ? 'bg-cream text-navy' : 'bg-surface'}`}>
-                    <Crest club={c} size={42} />
+                  <button key={c.id} onClick={() => setSel(c.id)} className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-left transition ${on ? 'bg-cream text-navy' : 'bg-surface'}`}>
+                    <Crest club={c} size={32} />
                     <div className="flex-1 min-w-0">
                       <div className="font-extrabold truncate">{c.name}</div>
                       <div className={`text-[12px] font-semibold ${on ? 'text-navy/65' : 'text-muted'}`}>Niveau {levelOf(c.id)} · {money(c.balance)} en caisse · {Math.round(c.cap / 1000)} k places</div>
@@ -144,7 +151,7 @@ export function Setup({ onStart }) {
             </div>
           </>
         ) : (
-          <Card className="space-y-5">
+          <Card className="space-y-4">
             <div className="flex items-center gap-4">
               <Crest club={{ name: custom.name || 'Mon club', short: (custom.short || custom.name.slice(0, 3) || 'NOU').toUpperCase().slice(0, 3), colors: custom.colors }} size={68} />
               <div className="flex-1 space-y-2">
@@ -177,8 +184,9 @@ export function Setup({ onStart }) {
           </Card>
         )}
       </div>
-      <div className="fixed bottom-0 inset-x-0 z-20">
-        <div className="mx-auto max-w-[480px] p-4 bg-navy/95 backdrop-blur border-t border-line">
+      </div>
+      <div className="fixed bottom-0 inset-x-0 z-20 landscape:hidden">
+        <div className="mx-auto max-w-[480px] p-3 bg-navy/95 backdrop-blur border-t border-line">
           <Btn className="w-full" disabled={mode === 'pick' && !sel} onClick={start}>
             {mode === 'pick' ? (sel ? `Signer à ${world.clubs[sel].name}` : 'Choisissez un club') : 'Fonder le club'}
           </Btn>

@@ -5,6 +5,8 @@ import { genPlayer, ovr, rawAt, value, marketWage, progressWeek, breakthrough, p
 import { genSquad, genYouth, roundRobin, START_YEAR, ovrForRep, teamLevel, refBill, facLevel } from './gen.js';
 import { makeSide, autoPick, runQuick, runLite } from './engine.js';
 import { rnd, rint, pick, chance, clamp, uid, money, avg, gauss, weighted, shuffle } from './util.js';
+import { PRE, MID, SAT, dow, weekOf, buildComps, todayMatch, userMatchOn, playCompsToday, uclQualifiers, userCupRuns, rescaleSchedule, fmtDate } from './comps.js';
+import { resolveTalks } from './market.js';
 
 // ---------- Sélecteurs ----------
 export const club = (g, id) => g.clubs[id];
@@ -61,7 +63,7 @@ export function defaultTactic() {
 
 export function startCareer(world, { userClubId, managerName, custom }) {
   const g = world;
-  g.v = 3;
+  g.v = 4;
   g.user = userClubId;
   const uc = g.clubs[userClubId];
   if (custom) {
@@ -144,12 +146,14 @@ export function startSeason(g, first = false) {
   }
   g.weeks = roundsOf(g, userClub(g).lg);
   g.md = 0;
+  g.day = 0;
   g.phase = 'pre';
+  buildComps(g);
   setObjective(g);
   const uc = userClub(g);
   for (const p of Object.values(g.players)) { p.starts = 0; p.seen = 0; }
   push(g, 'board', `Objectif : ${g.board.objLabel.toLowerCase()}`, `La direction attend ceci de vous cette saison : ${g.board.objLabel.toLowerCase()}. Vous avez ${money(uc.tBudget)} pour recruter et ${money(uc.wCap)} par semaine de masse salariale.${g.ffp.deduction ? ` Rappel : ${g.ffp.deduction} points retirés au classement, sanction du fair-play financier.` : ''}${g.ffp.ban ? ' Interdiction de recruter cet été.' : ''}`);
-  if (first) push(g, 'info', `${uc.name}, c'est parti`, `${leagueOf(g, uc.id).name}, ${g.weeks} journées. Faites le tour de l'effectif, calez votre onze, puis lancez la saison depuis l'onglet Match. Le mercato d'été est ouvert.`);
+  if (first) push(g, 'info', `${uc.name}, c'est parti`, `${leagueOf(g, uc.id).name}, ${g.weeks} journées. Deux semaines de préparation avant la reprise, le ${fmtDate(g, PRE + SAT, { weekday: 'long', day: 'numeric', month: 'long' })}. Le mercato est ouvert.`);
 }
 
 // Objectif fixé par la direction selon le rang attendu dans le championnat
@@ -194,11 +198,12 @@ function setObjective(g) {
 }
 
 export function push(g, type, title, body, extra = {}) {
-  g.inbox.unshift({ id: uid('m'), type, title, body, season: g.season, md: g.md, read: false, ...extra });
+  g.inbox.unshift({ id: uid('m'), type, title, body, season: g.season, md: g.md, day: g.day || 0, read: false, ...extra });
   if (g.inbox.length > 80) g.inbox.length = 80;
 }
+export function newsLine(g, text) { news(g, text); }
 function news(g, text) {
-  g.news.unshift({ id: uid('n'), text, season: g.season, md: g.md });
+  g.news.unshift({ id: uid('n'), text, season: g.season, md: g.md, day: g.day || 0 });
   if (g.news.length > 40) g.news.length = 40;
 }
 
@@ -206,6 +211,7 @@ export function launchSeason(g) {
   if (g.phase !== 'pre') return;
   for (let i = 0; i < 2; i++) aiTransferRound(g, 0.45);
   g.phase = 'season';
+  if ((g.day || 0) < PRE) g.day = PRE;
   push(g, 'info', 'Coup d\'envoi de la saison', `On démarre contre ${opponentName(g)}. Le mercato reste ouvert jusqu'à la J${windows(g).summer}.`);
 }
 
@@ -323,7 +329,7 @@ export function userSide(g, home) {
 }
 
 export function prepareUserMatch(g) {
-  const f = nextFixture(g);
+  const f = todayMatch(g);
   if (!f) return null;
   const home = f.home_ ? userSide(g, true) : aiSide(g, f.home, true);
   const away = f.home_ ? aiSide(g, f.away, false) : userSide(g, false);
@@ -331,11 +337,13 @@ export function prepareUserMatch(g) {
 }
 
 // ---------- Application d'un match ----------
-function applyMatch(g, m, lg, ri) {
+export function applyMatch(g, m, lg, ri) {
   const H = m.home, A = m.away;
-  const res = g.leagues[lg].results;
-  res[ri] = res[ri] || [];
-  res[ri].push({ h: H.cid, a: A.cid, hg: H.goals, ag: A.goals });
+  if (lg) {
+    const res = g.leagues[lg].results;
+    res[ri] = res[ri] || [];
+    res[ri].push({ h: H.cid, a: A.cid, hg: H.goals, ag: A.goals });
+  }
   for (const [side, other] of [[H, A], [A, H]]) {
     const res = side.goals > other.goals ? 1 : side.goals < other.goals ? -1 : 0;
     const isUser = side.cid === g.user;
@@ -346,7 +354,7 @@ function applyMatch(g, m, lg, ri) {
       p.seen = (p.seen || 0) + 1;
       if (lp.mins > 0) {
         p.st.apps++; p.st.mins += lp.mins; p.st.g += lp.g; p.st.as += lp.as; p.st.rt += lp.rating;
-        p.fit = Math.round(lp.fit);
+        p.fit = Math.round(clamp(lp.fit - 11 * lp.mins / 90 * (1.2 - p.a.phy / 250), 0, 100)); // courbatures du lendemain
         p.form = clamp(p.form * 0.62 + ((lp.rating - 6.6) * 30 + 50) * 0.38, 0, 100);
         if (isUser) { p.hist = [...(p.hist || []), lp.rating].slice(-5); }
         if (lp.startMin === 0 && side.xi.includes(id) || (lp.startMin === 0 && lp.endMin != null)) p.starts = (p.starts || 0) + 1;
@@ -383,7 +391,7 @@ export function playRound(g, userMatch) {
         else if (lg === ulg) m = runQuick(aiSide(g, h, true), aiSide(g, a, false));
         else m = runLite(aiSide(g, h, true), aiSide(g, a, false));
         applyMatch(g, m, lg, ri);
-        if (mine) g.lastMatch = summarizeMatch(g, m);
+        if (mine) g.lastMatch = summarizeMatch(g, m, `${LEAGUES[lg].short} · J${ri + 1}`);
       }
       L.played++;
     }
@@ -394,16 +402,16 @@ export function playRound(g, userMatch) {
   }
   weekly(g);
   const lm = g.lastMatch;
-  if (lm && lm.md === g.md && lm.season === g.season) boardAfterMatch(g, lm);
+  if (lm && lm.md === g.md && lm.season === g.season && lm.league) boardAfterMatch(g, lm);
   g.md++;
   if (g.md >= g.weeks && g.phase === 'season') endSeason(g);
 }
 
-function summarizeMatch(g, m) {
+export function summarizeMatch(g, m, label = '') {
   const H = m.home, A = m.away;
   const pl = (side) => Object.values(side.live).filter((p) => p.mins > 0).map((p) => ({ id: p.id, name: p.name, pos: p.pos, r: p.rating, g: p.g, as: p.as, mins: p.mins, inj: p.inj, red: p.red, yel: p.yel }));
   return {
-    season: g.season, md: g.md, home: H.cid, away: A.cid, hg: H.goals, ag: A.goals,
+    season: g.season, md: g.md, day: g.day, label, league: label.includes(' · J'), home: H.cid, away: A.cid, hg: H.goals, ag: A.goals,
     events: m.events.filter((e) => e.type !== 'info' || e.min === 0),
     stats: { poss: m.possession, h: H.st, a: A.st }, motm: m.motm,
     players: { h: pl(H), a: pl(A) },
@@ -442,9 +450,6 @@ function weekly(g) {
   for (const p of Object.values(g.players)) {
     if (p.inj > 0) { p.inj--; if (p.inj === 0) { p.injName = ''; if (p.at === g.user && !p.youth) push(g, 'squad', `${fullName(p)} est rétabli`, `${longName(p)} est de nouveau disponible.`); } }
     const userP = p.at === g.user || p.club === g.user;
-    let rec = 13 + p.a.phy / 12;
-    if (userP && !p.youth) { if (tr.focus === 'repos') rec += 7; if (tr.intensity === 'high') rec -= 4; if (tr.intensity === 'low') rec += 3; if (tr.focus === 'physique') rec += 1; }
-    p.fit = clamp(p.fit + rec, 0, 100);
     // retour progressif à la normale (évite les spirales)
     p.mor += (64 - p.mor) * (userP ? 0.08 : 0.15);
     p.form += (50 - p.form) * 0.08;
@@ -463,11 +468,6 @@ function weekly(g) {
     if (p.at !== g.user) continue;
     const share = (p.starts || 0) / Math.max(1, Math.min(matchesPlayed, p.seen || matchesPlayed));
     progressWeek(p, { focus: tr.focus, intensity: tr.intensity, facility: uc.fac.train, playShare: share, scale });
-    // blessure à l'entraînement
-    if (p.inj <= 0 && chance(tr.intensity === 'high' ? 0.006 : tr.intensity === 'low' ? 0.0015 : 0.003) * (tr.focus === 'physique' ? 0.7 : 1)) {
-      p.inj = rint(1, 4); p.injName = injuryName(p.inj);
-      push(g, 'squad', `Blessure à l'entraînement : ${fullName(p)}`, `${longName(p)} s'est blessé à l'entraînement (${p.injName.toLowerCase()}), ${p.inj} semaine${p.inj > 1 ? 's' : ''}.`);
-    }
     // explosion d'un jeune
     if (p.age <= 21 && p.pot - rawAt(p, p.pos) > 7 && share > 0.3 && chance(0.012 * scale)) {
       const before = ovr(p);
@@ -785,6 +785,21 @@ export function respondOffer(g, offerId, action, counter) {
     return { msg: 'Offre refusée.' };
   }
   if (action === 'counter') {
+    if (g.phase === 'season' || g.phase === 'pre') {
+      o.pending = { counter, due: (g.day || 0) + 1 };
+      return { msg: `Contre-offre à ${money(counter)} envoyée. ${b.name} répond demain.` };
+    }
+    return counterReply(g, o, counter);
+  }
+  return { msg: '' };
+}
+
+function counterReply(g, o, counter) {
+  const p = g.players[o.pid];
+  const b = g.clubs[o.from];
+  delete o.pending;
+  if (!p || p.club !== g.user || o.status !== 'open') { o.status = 'closed'; return { msg: '' }; }
+  {
     o.round++;
     if (counter <= o.max) { o.fee = counter; o.status = 'accepted'; sellToAI(g, p.id, b.id, counter); return { msg: `${b.name} paie ${money(counter)}. ${fullName(p)} fait ses valises.`, ok: true }; }
     if (o.round >= 2 || counter > o.max * 1.35) { o.status = 'withdrawn'; return { msg: `${b.name} se retire.` }; }
@@ -795,8 +810,79 @@ export function respondOffer(g, offerId, action, counter) {
 }
 
 function expireOffers(g) {
-  for (const o of g.offers) if (o.status === 'open' && (g.md > o.exp || !isWindow(g))) o.status = 'expired';
+  for (const o of g.offers) if (o.status === 'open' && !o.pending && (g.md > o.exp || !isWindow(g))) o.status = 'expired';
   g.offers = g.offers.filter((o, i) => o.status === 'open' || i < 15);
+}
+
+// ---------- Jours ----------
+// Séance prévue pour l'effectif de l'utilisateur tel jour
+export function sessionOf(g, day) {
+  const on = (d) => g.phase === 'season' || (g.phase === 'pre' && d >= PRE) ? userMatchOn({ ...g, phase: 'season' }, d) : null;
+  if (on(day)) return 'match';
+  if (on(day - 1)) return 'recup';
+  if (on(day + 1)) return 'veille';
+  const plan = g.training.plan || {};
+  if (plan[dow(day)] === 'repos' || g.training.focus === 'repos') return 'repos';
+  return 'train';
+}
+export const SESSION = {
+  match: { label: 'Match', rec: 0 },
+  recup: { label: 'Récup', rec: 2.1 },
+  veille: { label: 'Mise en place', rec: 1.3 },
+  repos: { label: 'Repos', rec: 2.4 },
+  train: { label: 'Entraînement', rec: 1 },
+};
+
+function daily(g) {
+  const tr = g.training;
+  const sess = sessionOf(g, g.day);
+  const mult = sess === 'train' ? (tr.intensity === 'high' ? 0.55 : tr.intensity === 'low' ? 1.25 : 0.9) : SESSION[sess].rec;
+  for (const p of Object.values(g.players)) {
+    const base = (16 + p.a.phy / 10) / 7;
+    const mine = p.at === g.user && !p.youth;
+    p.fit = clamp(p.fit + base * (mine ? mult : 1.05), 0, 100);
+    if (mine && sess === 'train' && p.inj <= 0 && chance((tr.intensity === 'high' ? 0.0014 : tr.intensity === 'low' ? 0.0004 : 0.0008) * (tr.focus === 'physique' ? 0.7 : 1))) {
+      p.inj = rint(1, 3); p.injName = injuryName(p.inj);
+      push(g, 'squad', `Blessé à l'entraînement : ${fullName(p)}`, `${longName(p)} (${p.injName.toLowerCase()}), ${p.inj} semaine${p.inj > 1 ? 's' : ''} sans lui.`, { bad: true });
+    }
+  }
+  if (sess === 'train') {
+    const t = g.tactic;
+    t.fam = clamp(t.fam + (tr.focus === 'collectif' ? 0.6 : 0.15), 0, 100);
+  }
+  // réponses en attente : négociations, contre-offres
+  resolveTalks(g);
+  for (const o of g.offers) if (o.pending && o.pending.due <= g.day) {
+    const r = counterReply(g, o, o.pending.counter);
+    const pl = g.players[o.pid];
+    push(g, 'offer', `${g.clubs[o.from].name} répond`, r.msg || 'Pas de réponse.', { offerId: o.status === 'open' ? o.id : undefined, stop: true, good: r.ok, pid: pl?.id });
+  }
+  // le mercato vit aussi pendant la préparation
+  if (g.phase === 'pre' && dow(g.day) === 3) { aiTransferRound(g, 0.15); aiBidsForUser(g); }
+}
+
+// Avance d'un jour. Bloque si l'utilisateur a un match à jouer aujourd'hui.
+export function advanceDay(g) {
+  if (g.phase !== 'pre' && g.phase !== 'season') return { blocked: 'phase' };
+  const tm = todayMatch(g);
+  if (tm) return { blocked: 'match', match: tm };
+  if (g.phase === 'season') {
+    const w = weekOf(g.day), wd = dow(g.day);
+    if (wd === MID) playCompsToday(g, null);
+    if (wd === SAT && w === g.md && w < g.weeks) playRound(g, null);
+    if (g.phase !== 'season') return { ended: true };
+  }
+  g.day = (g.day || 0) + 1;
+  daily(g);
+  if (g.phase === 'pre' && g.day >= PRE) launchSeason(g);
+  return {};
+}
+// Joue le match du jour de l'utilisateur (et tous les autres matchs du jour)
+export function playToday(g, userMatch) {
+  const tm = todayMatch(g);
+  if (!tm) return;
+  if (tm.comp === 'league') playRound(g, userMatch);
+  else playCompsToday(g, userMatch);
 }
 
 // ---------- Événements aléatoires ----------
@@ -862,7 +948,12 @@ export function takeJob(g, cid) {
   dirty(g);
   const uc = userClub(g);
   for (const p of genYouth(uc, g.season, 4, uc.fac.youth)) g.players[p.id] = p;
-  if (g.leagues[uc.lg].fixtures) { g.weeks = roundsOf(g, uc.lg); g.md = g.leagues[uc.lg].played; }
+  if (g.leagues[uc.lg].fixtures) {
+    const W = roundsOf(g, uc.lg);
+    if (W !== g.weeks) rescaleSchedule(g, W);
+    g.weeks = W; g.md = g.leagues[uc.lg].played;
+    g.day = g.md === 0 ? Math.min(g.day || 0, PRE - 1) : PRE + g.md * 7;
+  }
   g.tactic = defaultTactic();
   g.tactic.formation = uc.formation in FORMATIONS ? uc.formation : '4-3-3';
   g.board = { conf: 58 };
@@ -966,6 +1057,7 @@ export function endSeason(g) {
   }
   const { moves, playoffs } = computeMoves(g, tables);
   g.pendingMoves = moves;
+  g.uclNext = uclQualifiers(g, tables);
   const myMove = moves.find((m) => m.cid === g.user);
   const promoted = myMove?.why === 'up';
   const relegated = myMove?.why === 'down';
@@ -1010,6 +1102,7 @@ export function endSeason(g) {
     season: g.season, label: yearLabel(g), lg: uc.lg, n, pos, pts: myRow.pts, w: myRow.w, d: myRow.d, l: myRow.l, gf: myRow.gf, ga: myRow.ga,
     obj: g.board.objLabel, target, verdict, dConf, conf: g.board.conf, promoted, relegated, champion,
     champs, moves, playoffs: Object.fromEntries(Object.entries(playoffs).map(([k, v]) => [k, v])),
+    cups: Object.values(g.comps || {}).map((c) => ({ id: c.id, name: c.name, short: c.short, winner: c.winner })), runs: userCupRuns(g), ucl: g.uclNext.includes(g.user),
     ffp: { result, limit, verdict: ffpVerdict, ok: result >= -limit },
     fin: JSON.parse(JSON.stringify(Lg)), balance: uc.balance,
     topScorer: scorers[0] ? { name: longName(scorers[0]), club: g.clubs[scorers[0].at].name, g: scorers[0].st.g } : null,
@@ -1173,7 +1266,8 @@ function startSeason2(g) {
     const L = g.leagues[lg];
     L.fixtures = roundRobin(shuffle(L.clubs)); L.results = []; L.played = 0;
   }
-  g.weeks = 38; g.md = 0; g.phase = 'pre';
+  g.weeks = 38; g.md = 0; g.day = 0; g.phase = 'pre';
+  buildComps(g);
   for (const p of Object.values(g.players)) { p.starts = 0; p.seen = 0; }
 }
 
@@ -1252,9 +1346,19 @@ export function autoManage(g) {
   for (const m of g.inbox) { if (m.actions && !m.done) handleRequest(g, m.id, 'promise'); m.read = true; }
   autoLineup(g);
 }
+// Mode démo : un jour, en jouant le match s'il y en a un
+export function simDay(g) {
+  if (g.phase === 'pre') { advanceDay(g); return; }
+  if (g.phase === 'season') {
+    if (todayMatch(g)) { autoManage(g); playToday(g, null); }
+    advanceDay(g);
+    return;
+  }
+  simWeek(g);
+}
 export function simWeek(g) {
-  if (g.phase === 'pre') { launchSeason(g); return; }
-  if (g.phase === 'season') { autoManage(g); playRound(g, null); return; }
+  if (g.phase === 'pre') { let k = 0; while (g.phase === 'pre' && k++ < 30) advanceDay(g); return; }
+  if (g.phase === 'season') { const md = g.md; let k = 0; while (g.phase === 'season' && g.md === md && k++ < 10) simDay(g); return; }
   if (g.phase === 'end') { autoRenew(g); nextSeason(g); return; }
   if (g.phase === 'sacked') { takeJob(g, g.jobOffers[0]); }
 }
@@ -1268,5 +1372,5 @@ function autoRenew(g) {
 }
 export function simToSeasonEnd(g) {
   let guard = 0;
-  while (g.phase !== 'end' && g.phase !== 'sacked' && guard++ < 60) simWeek(g);
+  while (g.phase !== 'end' && g.phase !== 'sacked' && guard++ < 80) simWeek(g);
 }

@@ -1,19 +1,19 @@
 import React, { useState } from 'react';
-import { useGame, Card, Crest, Ring, Title, Btn, Sheet, Chip, Spark, Echo, moodColor, Bar, Empty } from './kit.jsx';
-import { userClub, table, userPos, nextFixture, squadOf, launchSeason, handleRequest, simWeek, isWindow, windowName, yearLabel, wageBill, leagueOf, windows } from '../game.js';
+import { useGame, Crest, Btn, Panel, Panes, Spark, Bar, Empty, Seg, moodColor } from './kit.jsx';
+import { userClub, table, userPos, squadOf, handleRequest, simWeek, isWindow, windowName, wageBill, windows, sessionOf, SESSION } from '../game.js';
+import { todayMatch, nextUserMatch, userMatchOn, fmtDate, dow, uclTable } from '../comps.js';
 import { LEAGUES, SIM_LEAGUES } from '../clubs.js';
 import { money, avg } from '../util.js';
 import { OfferCard } from './Transfers.jsx';
 
 export function FormDots({ form }) {
   return (
-    <span className="inline-flex gap-1">
-      {form.map((f, i) => <span key={i} className={`w-5 h-5 rounded-full grid place-items-center text-[10px] font-extrabold ${f === 'V' ? 'bg-yellow text-navy' : f === 'N' ? 'bg-cream/25 text-cream' : 'bg-red text-cream'}`}>{f}</span>)}
+    <span className="inline-flex gap-0.5">
+      {form.map((f, i) => <span key={i} className={`w-4 h-4 rounded-full grid place-items-center text-[9px] font-extrabold ${f === 'V' ? 'bg-yellow text-navy' : f === 'N' ? 'bg-cream/25 text-cream' : 'bg-red text-cream'}`}>{f}</span>)}
     </span>
   );
 }
 
-// Zones : montée directe, barrages, descente
 function zoneOf(lg, pos, n) {
   const L = LEAGUES[lg];
   if (L.tier === 2 && pos <= L.auto) return 'up';
@@ -23,28 +23,31 @@ function zoneOf(lg, pos, n) {
 }
 const ZONE_BAR = { up: 'bg-yellow', po: 'bg-cream/60', down: 'bg-red' };
 
-export function TableView({ g, lg, compact }) {
-  const t = table(g, lg);
-  const idx = t.findIndex((r) => r.cid === g.user);
-  let rows = t.map((r, i) => ({ ...r, pos: i + 1 }));
-  if (compact) { const s = idx >= 0 ? Math.max(0, Math.min(t.length - 5, idx - 2)) : 0; rows = rows.slice(s, s + 5); }
+export function TableView({ g, lg, rows: given, zones = true, highlight, full }) {
+  const t = given || table(g, lg);
+  const cols = full ? 'grid-cols-[20px_minmax(0,1fr)_22px_22px_22px_22px_30px_28px]' : 'grid-cols-[18px_minmax(0,1fr)_22px_30px_26px]';
+  const wide = full ? '' : 'hidden';
   return (
-    <div className="rounded-tile bg-surface overflow-hidden">
-      <div className="grid grid-cols-[30px_1fr_30px_38px_36px] gap-2 px-3.5 py-2.5 eyebrow text-muted">
-        <span>#</span><span>Club</span><span className="text-right">J</span><span className="text-right">Diff</span><span className="text-right">Pts</span>
+    <div className="text-[12px]">
+      <div className={`grid ${cols} gap-1 px-2 h-6 items-center th`}>
+        <span>#</span><span>Club</span><span className="text-right">J</span><span className={`text-right ${wide}`}>G</span><span className={`text-right ${wide}`}>N</span><span className={`text-right ${wide}`}>P</span><span className="text-right">Diff</span><span className="text-right">Pts</span>
       </div>
-      {rows.map((r) => {
+      {t.map((r, i) => {
         const c = g.clubs[r.cid];
-        const z = zoneOf(lg, r.pos, t.length);
+        const z = zones && lg ? zoneOf(lg, i + 1, t.length) : null;
         const me = r.cid === g.user;
+        const hl = highlight?.includes(r.cid);
         return (
-          <div key={r.cid} className={`relative grid grid-cols-[30px_1fr_30px_38px_36px] gap-2 items-center px-3.5 py-2 ${me ? 'bg-cream text-navy' : ''}`}>
-            {z && <span className={`absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r ${ZONE_BAR[z]}`} />}
-            <span className={`font-display text-[16px] tabular-nums ${me ? '' : 'text-muted'}`}>{r.pos}</span>
-            <span className="flex items-center gap-2 min-w-0"><Crest club={c} size={22} /><span className={`truncate text-[14px] ${me ? 'font-extrabold' : 'font-semibold'}`}>{c.name}</span></span>
-            <span className={`text-right tabular-nums text-[13px] ${me ? 'text-navy/60' : 'text-muted'}`}>{r.p}</span>
-            <span className="text-right tabular-nums text-[13px] font-semibold">{r.gd > 0 ? '+' : ''}{r.gd}</span>
-            <span className="text-right tabular-nums font-display text-[17px]">{r.pts}</span>
+          <div key={r.cid} className={`relative grid ${cols} gap-1 items-center px-2 h-7 rounded-[6px] ${me ? 'bg-cream text-navy font-extrabold' : hl ? 'bg-tile' : i % 2 ? '' : 'bg-deep/30'}`}>
+            {z && <span className={`absolute left-0 top-1 bottom-1 w-[3px] rounded-r ${ZONE_BAR[z]}`} />}
+            <span className={`tabular-nums ${me ? '' : 'text-muted'}`}>{i + 1}</span>
+            <span className="flex items-center gap-1.5 min-w-0"><Crest club={c} size={16} /><span className="truncate font-semibold">{c.name}</span></span>
+            <span className="text-right tabular-nums opacity-70">{r.p}</span>
+            <span className={`text-right tabular-nums opacity-70 ${wide}`}>{r.w}</span>
+            <span className={`text-right tabular-nums opacity-70 ${wide}`}>{r.d}</span>
+            <span className={`text-right tabular-nums opacity-70 ${wide}`}>{r.l}</span>
+            <span className="text-right tabular-nums">{r.gd > 0 ? '+' : ''}{r.gd}</span>
+            <span className="text-right tabular-nums font-extrabold">{r.pts}</span>
           </div>
         );
       })}
@@ -52,26 +55,25 @@ export function TableView({ g, lg, compact }) {
   );
 }
 
-function DemoCard() {
+// Mode démo : l'ordinateur joue à votre place
+export function DemoCard() {
   const { g, replace, toast } = useGame();
   const [busy, setBusy] = useState(null);
   const run = async (kind) => {
     let d = structuredClone(g);
-    const startSeason = d.season;
-    let guard = 0;
-    const stop = (x) => {
-      if (kind === 'week') return guard >= 1;
-      if (kind === 'season') return x.phase === 'end' || x.phase === 'sacked';
-      return x.season >= startSeason + 3 && x.phase !== 'end';
-    };
+    const s0 = d.season;
+    let n = 0;
+    const done = (x) => kind === 'week' ? n >= 1
+      : kind === 'season' ? (x.phase === 'end' || x.phase === 'sacked')
+      : (x.season >= s0 + 3 && x.phase !== 'end') || x.phase === 'sacked';
     setBusy(0);
-    while (!stop(d) && guard < 800) {
+    while (!done(d) && n < 800) {
       simWeek(d);
-      guard++;
-      if (guard % 4 === 0) {
+      n++;
+      if (n % 3 === 0) {
         replace(d); d = structuredClone(d);
         const W = d.weeks || 38;
-        setBusy(kind === 'multi' ? Math.min(99, Math.round(((d.season - startSeason) * W + d.md) / (3 * W) * 100)) : Math.round(d.md / W * 100));
+        setBusy(kind === 'multi' ? Math.min(99, Math.round(((d.season - s0) * W + d.md) / (3 * W) * 100)) : Math.round(d.md / W * 100));
         await new Promise((r) => setTimeout(r, 0));
       }
     }
@@ -81,179 +83,192 @@ function DemoCard() {
     if (kind !== 'week') toast(h || 'Simulation terminée', 'good');
   };
   return (
-    <Card tone="deep">
-      <div className="eyebrow text-yellow">Pour tester vite</div>
-      <div className="font-display text-[24px] leading-none mt-1.5">Mode démo</div>
-      <p className="text-[13px] text-muted mt-2 leading-snug">L'ordinateur fait les choix à votre place : composition, offres, prolongations. Pratique pour voir une carrière défiler.</p>
+    <div>
+      <p className="text-[13px] text-muted leading-snug">L'ordinateur décide à votre place : compo, offres, prolongations.</p>
       {busy != null ? (
-        <div className="mt-4"><Bar value={busy} color="bg-yellow" h={8} /><div className="text-[13px] text-muted mt-1.5 font-semibold">On simule… {busy} %</div></div>
+        <div className="mt-3"><Bar value={busy} color="bg-yellow" h={6} /><div className="text-[12px] text-muted mt-1 font-semibold">{busy} %</div></div>
       ) : (
-        <div className="grid grid-cols-3 gap-2 mt-4">
+        <div className="grid grid-cols-3 gap-2 mt-3">
           <Btn small kind="ghost" onClick={() => run('week')}>Une semaine</Btn>
           <Btn small kind="ghost" onClick={() => run('season')}>Fin de saison</Btn>
-          <Btn small kind="primary" onClick={() => run('multi')}>3 saisons</Btn>
+          <Btn small onClick={() => run('multi')}>3 saisons</Btn>
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 
-const ACTION_LABEL = { promise: 'Promettre du temps de jeu', list: 'Le mettre sur la liste', refuse: 'Refuser' };
+const ACTION_LABEL = { promise: 'Promettre du temps de jeu', list: 'Le mettre en vente', refuse: 'Refuser' };
 
 function Inbox() {
-  const { g, act, toast } = useGame();
-  const [all, setAll] = useState(false);
-  const msgs = all ? g.inbox : g.inbox.slice(0, 6);
-  if (!g.inbox.length) return <Empty title="Rien de neuf" text="La direction, les agents et le staff vous écriront ici." />;
+  const { g, act, toast, openTalk } = useGame();
+  const [open, setOpen] = useState(null);
+  if (!g.inbox.length) return <Empty title="Rien de neuf" />;
+  const markRead = (id) => act((d) => { const x = d.inbox.find((y) => y.id === id); if (x) x.read = true; });
   return (
-    <div className="space-y-2">
-      {msgs.map((m) => {
+    <div className="space-y-px">
+      {g.inbox.slice(0, 40).map((m) => {
         const offer = m.offerId && g.offers.find((o) => o.id === m.offerId);
-        const dot = m.bad ? 'bg-red' : m.good ? 'bg-yellow' : 'bg-cream/50';
+        const pending = (offer && offer.status === 'open') || (m.actions && !m.done);
+        const isOpen = open === m.id || (pending && !m.read);
         return (
-          <div key={m.id} onClick={() => !m.read && act((d) => { const x = d.inbox.find((y) => y.id === m.id); if (x) x.read = true; })}
-            className={`rounded-[20px] p-3.5 ${m.read ? 'bg-surface' : 'bg-tile'}`}>
-            <div className="flex items-start gap-2.5">
-              {m.read ? <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${dot}`} /> : <Spark size={16} className="mt-0.5" />}
-              <div className="min-w-0 flex-1">
-                <div className="font-extrabold text-[15px] leading-snug">{m.title}</div>
-                <p className="text-[14px] text-cream/75 leading-snug mt-1">{m.body}</p>
-                <div className="text-[11px] text-muted mt-1.5 font-semibold">{m.md === 0 ? 'Pré-saison' : `Semaine ${m.md}`}</div>
-              </div>
-            </div>
-            {offer && offer.status === 'open' && <div className="mt-2.5"><OfferCard o={offer} compact /></div>}
-            {m.actions && !m.done && (
-              <div className="flex gap-2 mt-3 flex-wrap">
-                {m.actions.map((a) => (
-                  <Btn key={a} small kind={a === 'refuse' ? 'danger' : 'ghost'} onClick={(e) => { e.stopPropagation(); const r = act((d) => handleRequest(d, m.id, a)); toast(r); }}>{ACTION_LABEL[a]}</Btn>
-                ))}
+          <div key={m.id} className={`rounded-[8px] ${isOpen ? 'bg-surface' : ''}`}>
+            <button className="w-full flex items-start gap-2 px-2 py-1.5 text-left" onClick={() => { setOpen(open === m.id ? null : m.id); if (!m.read && !pending) markRead(m.id); }}>
+              <span className={`mt-[6px] w-1.5 h-1.5 rounded-full shrink-0 ${m.read ? 'bg-transparent' : m.bad ? 'bg-red' : 'bg-yellow'}`} />
+              <span className="min-w-0 flex-1">
+                <span className={`block text-[13px] leading-snug truncate ${m.read ? 'text-cream/70 font-semibold' : 'font-extrabold'}`}>{m.title}</span>
+                {!isOpen && <span className="block text-[12px] text-muted truncate">{m.body}</span>}
+              </span>
+              <span className="text-[10px] text-muted font-bold shrink-0 mt-0.5">{fmtDate(g, m.day ?? 0, { day: 'numeric', month: 'short' })}</span>
+            </button>
+            {isOpen && (
+              <div className="px-2 pb-2 pl-[22px]">
+                <p className="text-[13px] text-cream/80 leading-snug whitespace-pre-line">{m.body}</p>
+                {offer && offer.status === 'open' && <div className="mt-2"><OfferCard o={offer} compact /></div>}
+                {m.pid && g.talks[m.pid] && <Btn small kind="ghost" className="mt-2" onClick={() => { markRead(m.id); openTalk(m.pid); }}>Ouvrir la discussion</Btn>}
+                {m.actions && !m.done && (
+                  <div className="flex gap-1.5 mt-2 flex-wrap">
+                    {m.actions.map((a) => <Btn key={a} small kind={a === 'refuse' ? 'danger' : 'ghost'} onClick={() => { const r = act((d) => handleRequest(d, m.id, a)); toast(r); }}>{ACTION_LABEL[a]}</Btn>)}
+                  </div>
+                )}
               </div>
             )}
           </div>
         );
       })}
-      {g.inbox.length > 6 && <button className="w-full min-h-[44px] text-yellow text-[14px] font-bold" onClick={() => setAll(!all)}>{all ? 'Moins' : `Les ${g.inbox.length} messages`}</button>}
-      {g.inbox.some((m) => !m.read) && <button className="w-full min-h-[40px] text-muted text-[13px] font-semibold" onClick={() => act((d) => d.inbox.forEach((m) => (m.read = true)))}>Tout marquer comme lu</button>}
+    </div>
+  );
+}
+
+function News() {
+  const { g } = useGame();
+  if (!g.news.length) return <Empty title="Calme plat" />;
+  return <div>{g.news.slice(0, 30).map((n) => <div key={n.id} className="flex gap-2 px-2 py-1.5 text-[13px] leading-snug"><Spark size={12} className="mt-1 shrink-0" /><span className="flex-1">{n.text}</span>{n.day != null && <span className="text-[10px] text-muted font-bold shrink-0 mt-0.5">{fmtDate(g, n.day, { day: 'numeric', month: 'short' })}</span>}</div>)}</div>;
+}
+
+function MatchCard({ m }) {
+  const { g, setTab } = useGame();
+  const uc = userClub(g);
+  if (!m) return <div className="rounded-[10px] bg-tile p-3 text-[13px] font-semibold">Plus de match cette saison.</div>;
+  const opp = g.clubs[m.home_ ? m.away : m.home];
+  const t = m.comp === 'league' ? table(g, uc.lg) : null;
+  const oi = t ? t.findIndex((r) => r.cid === opp.id) : -1;
+  const days = m.day - g.day;
+  return (
+    <div className={`rounded-[10px] p-3 ${days === 0 ? 'bg-red' : 'bg-tile'}`}>
+      <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-cream/80"><span className="truncate">{m.label}</span><span className="shrink-0">{days === 0 ? "Aujourd'hui" : days === 1 ? 'Demain' : `${fmtDate(g, m.day)} · J-${days}`}</span></div>
+      <div className="flex items-center gap-2.5 mt-2">
+        <Crest club={opp} size={34} />
+        <div className="min-w-0 flex-1">
+          <div className="font-display text-[18px] leading-none truncate">{opp.name}</div>
+          <div className="text-[12px] text-cream/75 font-semibold mt-1">{m.home_ ? 'À domicile' : 'À l\'extérieur'}{oi >= 0 && g.phase === 'season' ? ` · ${oi + 1}e` : ''}</div>
+        </div>
+        {oi >= 0 && t[oi].form.length ? <FormDots form={t[oi].form.slice(-5)} /> : null}
+      </div>
+      <div className="flex gap-1.5 mt-2.5">
+        {days === 0 ? <Btn small kind="cream" className="flex-1" onClick={() => setTab('match')}>Aller au match</Btn>
+          : <Btn small kind="ghost" className="flex-1" onClick={() => setTab('tactic')}>Préparer le onze</Btn>}
+      </div>
+    </div>
+  );
+}
+
+function WeekStrip() {
+  const { g } = useGame();
+  const start = g.day - dow(g.day);
+  return (
+    <div className="mt-2 space-y-px">
+      {Array.from({ length: 7 }, (_, i) => {
+        const day = start + i;
+        const m = g.phase === 'season' || day >= 14 ? userMatchOn({ ...g, phase: 'season' }, day) : null;
+        const s = sessionOf(g, day);
+        const today = day === g.day;
+        const opp = m && g.clubs[m.home_ ? m.away : m.home];
+        return (
+          <div key={i} className={`flex items-center gap-2 h-7 px-2 rounded-[6px] text-[12px] ${today ? 'bg-cream text-navy font-extrabold' : day < g.day ? 'opacity-45' : ''}`}>
+            <span className="w-[58px] shrink-0 font-bold capitalize">{fmtDate(g, day, { weekday: 'short', day: 'numeric' })}</span>
+            {m ? (
+              <span className="flex items-center gap-1.5 min-w-0 flex-1">
+                <span className="text-[10px] font-extrabold px-1.5 py-px rounded-full bg-red text-cream shrink-0">{m.short || m.label.split(' · ')[0]}</span>
+                <span className="truncate font-bold">{m.home_ ? '' : '@ '}{opp.name}</span>
+                {m.res && <span className="ml-auto tabular-nums font-extrabold whitespace-nowrap shrink-0">{m.res.hg}-{m.res.ag}</span>}
+              </span>
+            ) : <span className={`flex-1 ${today ? '' : s === 'repos' ? 'text-muted' : 'text-cream/75'}`}>{SESSION[s].label}</span>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Kpi({ label, value, color, tone = 'bg-deep' }) {
+  return (
+    <div className={`rounded-[10px] px-2 py-1.5 min-w-0 ${tone}`}>
+      <div className={`text-[10px] font-bold uppercase ${tone === 'bg-yellow' ? 'text-navy/70' : 'text-muted'}`}>{label}</div>
+      <div className="font-display text-[18px] leading-none mt-0.5 truncate" style={color ? { color } : undefined}>{value}</div>
     </div>
   );
 }
 
 export function Home() {
-  const { g, act, setTab, toast } = useGame();
-  const [tableOpen, setTableOpen] = useState(false);
+  const { g, act } = useGame();
   const uc = userClub(g);
+  const [box, setBox] = useState('msg');
   const [tlg, setTlg] = useState(uc.lg);
   const sq = squadOf(g, g.user);
   const mor = avg(sq.map((p) => p.mor));
   const pos = userPos(g);
-  const t = table(g, uc.lg);
-  const me = t.find((r) => r.cid === g.user);
-  const f = nextFixture(g);
-  const opp = f ? g.clubs[f.home_ ? f.away : f.home] : null;
-  const oppRow = opp ? t.find((r) => r.cid === opp.id) : null;
   const target = g.board.objTarget;
   const bill = wageBill(g, g.user);
-  const L = leagueOf(g, uc.id);
-  const status = pos <= target ? ['Dans les clous', 'bg-yellow text-navy'] : pos <= target + 2 ? ['Ça se joue', 'bg-cream text-navy'] : ['En retard', 'bg-red text-cream'];
+  const m = todayMatch(g) || nextUserMatch(g);
+  const unread = g.inbox.filter((x) => !x.read).length;
+  const status = g.phase === 'pre' ? null : pos <= target ? ['Dans les clous', 'bg-yellow text-navy'] : pos <= target + 2 ? ['Ça se joue', 'bg-cream text-navy'] : ['En retard', 'bg-red text-cream'];
+  const w = windows(g);
 
-  return (
-    <div className="fade-in">
-      {/* Prochain rendez-vous */}
-      <div className="relative rounded-board bg-red overflow-hidden p-5">
-        <Echo className="text-[150px] -right-4 -bottom-8 !text-reddeep">{g.phase === 'pre' ? 'J1' : g.phase === 'season' ? `J${g.md + 1}` : 'Fin'}</Echo>
-        <div className="relative">
-          {g.phase === 'pre' && (
-            <>
-              <div className="eyebrow text-cream/80">Pré-saison {yearLabel(g)}</div>
-              <div className="font-display text-[40px] leading-[.9] mt-2">On prépare<br />la saison</div>
-              <p className="text-[14px] text-cream/85 mt-3 leading-snug max-w-[30ch]">Le mercato d'été est ouvert. Calez l'effectif et la tactique, puis on lance la J1.</p>
-              {opp && <div className="flex items-center gap-2 mt-4 text-[14px] font-semibold"><span className="text-cream/70">J1</span><Crest club={opp} size={24} /><span>{opp.name}</span><span className="text-cream/70">{f.home_ ? 'à domicile' : 'à l\'extérieur'}</span></div>}
-              <div className="flex gap-2 mt-5">
-                <Btn kind="cream" className="flex-1" onClick={() => { act((d) => launchSeason(d)); toast('Saison lancée', 'good'); setTab('match'); }}>Lancer la saison</Btn>
-                <Btn kind="ghost" onClick={() => setTab('transfer')}>Mercato</Btn>
-              </div>
-            </>
-          )}
-          {g.phase === 'season' && opp && (
-            <>
-              <div className="eyebrow text-cream/80">Journée {g.md + 1} sur {g.weeks} · {f.home_ ? 'à domicile' : 'à l\'extérieur'}</div>
-              <div className="flex items-center gap-3 mt-4">
-                <div className="flex-1 flex flex-col items-center text-center min-w-0"><Crest club={f.home_ ? uc : opp} size={58} /><div className="text-[14px] font-extrabold mt-2 truncate w-full">{(f.home_ ? uc : opp).name}</div></div>
-                <div className="font-display text-[34px] text-cream/80">VS</div>
-                <div className="flex-1 flex flex-col items-center text-center min-w-0"><Crest club={f.home_ ? opp : uc} size={58} /><div className="text-[14px] font-extrabold mt-2 truncate w-full">{(f.home_ ? opp : uc).name}</div></div>
-              </div>
-              {oppRow && <div className="flex items-center justify-center gap-2 mt-3 text-[13px] font-semibold text-cream/85">{opp.short} est {t.indexOf(oppRow) + 1}e <FormDots form={oppRow.form} /></div>}
-              <Btn kind="cream" className="w-full mt-5" onClick={() => setTab('match')}>Préparer le match</Btn>
-            </>
-          )}
-          {g.phase === 'end' && <div className="font-display text-[40px] leading-none">Saison terminée</div>}
-        </div>
+  const week = (
+    <Panel title="Cette semaine" right={<span className="text-muted font-semibold">{isWindow(g) ? `Mercato ${windowName(g)} ouvert` : g.phase === 'season' && g.md < w.winter[0] ? `Mercato : J${w.winter[0] + 1}` : 'Mercato fermé'}</span>}>
+      <MatchCard m={m} />
+      <WeekStrip />
+      <div className="grid grid-cols-4 gap-1.5 mt-2">
+        <Kpi label="Rang" value={g.phase === 'pre' ? '–' : `${pos}e`} tone="bg-yellow" />
+        <Kpi label="Direction" value={Math.round(g.board.conf)} color={moodColor(g.board.conf)} />
+        <Kpi label="Moral" value={Math.round(mor)} color={moodColor(mor)} />
+        <Kpi label="Achats" value={money(uc.tBudget)} />
       </div>
-
-      {/* Indicateurs */}
-      <div className="grid grid-cols-[1.1fr_1fr_1fr] gap-2 mt-2">
-        <div className="rounded-tile bg-yellow text-navy p-3.5 flex flex-col justify-between">
-          <div className="eyebrow text-navy/70">Classement</div>
-          <div className="font-display text-[52px] leading-none mt-1">{g.phase === 'pre' ? '–' : pos}<span className="text-[20px]">{g.phase === 'pre' ? '' : 'e'}</span></div>
-        </div>
-        <div className="rounded-tile bg-surface py-3 grid place-items-center"><Ring value={mor} size={58} color={moodColor(mor)} sub="Vestiaire" /></div>
-        <div className="rounded-tile bg-surface py-3 grid place-items-center"><Ring value={g.board.conf} size={58} color={moodColor(g.board.conf)} sub="Direction" /></div>
+      <div className="flex items-center gap-2 mt-2 text-[12px]">
+        <span className="text-muted font-semibold truncate flex-1">Objectif : <span className="text-cream">{g.board.objLabel}</span></span>
+        {status && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${status[1]}`}>{status[0]}</span>}
       </div>
-
-      {/* Objectif et argent */}
-      <Card tone="cream" className="mt-2">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="eyebrow text-navy/60">Ce que veut la direction</div>
-            <div className="font-extrabold text-[17px] mt-1 leading-snug">{g.board.objLabel}</div>
-          </div>
-          {g.phase !== 'pre' && <span className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-extrabold ${status[1]}`}>{status[0]}</span>}
-        </div>
-        <div className="grid grid-cols-2 gap-3 mt-4">
-          <div>
-            <div className="eyebrow text-navy/60">Budget transferts</div>
-            <div className="font-display text-[24px] leading-none mt-1">{money(uc.tBudget)}</div>
-          </div>
-          <div>
-            <div className="eyebrow text-navy/60">Masse salariale</div>
-            <div className="font-display text-[24px] leading-none mt-1">{money(bill)}<span className="text-[13px] font-sans font-bold normal-case text-navy/60"> / {money(uc.wCap)} sem.</span></div>
-          </div>
-        </div>
-        <div className="w-full h-2 rounded-full bg-navy/15 mt-3 overflow-hidden"><div className={`h-full rounded-full ${bill > uc.wCap ? 'bg-red' : 'bg-navy'}`} style={{ width: `${Math.min(100, bill / uc.wCap * 100)}%` }} /></div>
-        <div className="flex justify-between mt-2 text-[12px] font-bold text-navy/65">
-          <span>{isWindow(g) ? `Mercato d'${windowName(g)} ouvert` : `Mercato fermé · hiver à la J${windows(g).winter[0] + 1}`}</span>
-          {g.ffp.ban && <span className="text-reddeep">Recrutement interdit</span>}
-        </div>
-      </Card>
-
-      <Title right={<button className="text-yellow text-[14px] font-bold min-h-[40px]" onClick={() => { setTlg(uc.lg); setTableOpen(true); }}>Tous les classements</button>}>{L.name}</Title>
-      <TableView g={g} lg={uc.lg} compact />
-      {me && me.form.length > 0 && <div className="flex items-center gap-2 mt-2.5 px-1 text-[13px] text-muted font-semibold">Vos 5 derniers <FormDots form={me.form} /></div>}
-
-      <Title>Messages</Title>
-      <Inbox />
-
-      <Title>Ailleurs</Title>
-      {g.news.length ? (
-        <div className="rounded-tile bg-surface p-1.5">
-          {g.news.slice(0, 7).map((n) => <div key={n.id} className="flex gap-2.5 px-2.5 py-2.5 text-[14px] leading-snug"><Spark size={14} className="mt-1" /><span>{n.text}</span></div>)}
-        </div>
-      ) : <Empty title="Calme plat" text="Les transferts et les changements de coach des autres clubs arriveront ici." />}
-
-      <div className="mt-7"><DemoCard /></div>
-
-      <Sheet open={tableOpen} onClose={() => setTableOpen(false)} title="Classements" full>
-        <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-5 px-5 pb-1">
-          {SIM_LEAGUES.map((k) => <Chip key={k} active={tlg === k} onClick={() => setTlg(k)}>{LEAGUES[k].name}</Chip>)}
-        </div>
-        <div className="mt-3"><TableView g={g} lg={tlg} /></div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-[12px] text-muted font-semibold">
-          {LEAGUES[tlg].tier === 2 && <span className="flex items-center gap-1.5"><span className="w-3 h-1.5 rounded bg-yellow" />Montée</span>}
-          {LEAGUES[tlg].playoff && <span className="flex items-center gap-1.5"><span className="w-3 h-1.5 rounded bg-cream/60" />Barrages</span>}
-          <span className="flex items-center gap-1.5"><span className="w-3 h-1.5 rounded bg-red" />Descente</span>
-          {g.ffp.deduction && tlg === uc.lg ? <span>Vous : −{g.ffp.deduction} pts (fair-play financier)</span> : null}
-        </div>
-      </Sheet>
-    </div>
+      <div className="flex items-center gap-2 mt-1.5 text-[12px] text-muted font-semibold">
+        <span className="shrink-0">Salaires</span><Bar value={bill} max={uc.wCap} h={5} color={bill > uc.wCap ? 'bg-red' : 'bg-cream'} className="flex-1" /><span className="shrink-0 tabular-nums">{money(bill)} / {money(uc.wCap)}</span>
+      </div>
+      {g.ffp.ban && <div className="mt-1.5 text-[12px] font-extrabold text-red">Interdit de recruter cet été (FFP).</div>}
+    </Panel>
   );
+
+  const msgs = (
+    <Panel title="Messages" body="p-1"
+      right={<Seg small value={box} onChange={setBox} options={[['msg', unread ? `Boîte · ${unread}` : 'Boîte'], ['news', 'Actu']]} />}>
+      {box === 'msg' && unread > 1 && <div className="flex justify-end px-1"><button className="text-muted font-bold text-[11px] h-6 px-1" onClick={() => act((d) => { d.inbox.forEach((x) => { if (!(x.actions && !x.done) && !(x.offerId && d.offers.find((o) => o.id === x.offerId)?.status === 'open')) x.read = true; }); })}>Tout marquer lu</button></div>}
+      {box === 'msg' ? <Inbox /> : <News />}
+    </Panel>
+  );
+
+  const ucl = g.comps?.ucl;
+  const standings = (
+    <Panel title="Classement" body="p-1"
+      right={<select value={tlg} onChange={(e) => setTlg(e.target.value)} aria-label="Championnat" className="h-7 max-w-[124px] rounded-full px-2 text-[12px] font-bold bg-deep text-cream border-0">
+        {SIM_LEAGUES.map((k) => <option key={k} value={k}>{LEAGUES[k].name}</option>)}
+        {ucl && <option value="ucl">Ligue des champions</option>}
+      </select>}>
+      {tlg === 'ucl' ? <TableView g={g} rows={uclTable(g)} zones={false} /> : <TableView g={g} lg={tlg} />}
+      {g.ffp.deduction && tlg === uc.lg ? <div className="text-[11px] text-muted px-2 mt-1">Vous : −{g.ffp.deduction} pts (fair-play financier)</div> : null}
+    </Panel>
+  );
+
+  return <Panes cols="minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.05fr)" items={[
+    { k: 'week', label: 'Semaine', node: week },
+    { k: 'msg', label: unread ? `Messages · ${unread}` : 'Messages', node: msgs },
+    { k: 'table', label: 'Classement', node: standings },
+  ]} />;
 }

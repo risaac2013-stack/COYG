@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { useGame, Seg, Chip, Card, Title, Btn, Sheet, PosTag, Ovr, Bar, Spark, moodColor } from './kit.jsx';
-import { squadOf, autoLineup, validateLineup, userClub } from '../game.js';
+import { useGame, Seg, Btn, Sheet, PosTag, Ovr, Bar, moodColor, Panel, Panes } from './kit.jsx';
+import { squadOf, autoLineup, validateLineup, userClub, sessionOf, SESSION } from '../game.js';
+import { dow } from '../comps.js';
+import { avg } from '../util.js';
 import { ovrAt, ovr, fullName, familiarity } from '../player.js';
 import { FORMATIONS, FORMATION_XY, STYLES, MENTALITY, PRESSING, LINE, POS_LINE, TRAINING, INTENSITY } from '../data.js';
 import { cond } from '../engine.js';
 
 // Tableau tactique de la marque : fond bleu, lignes de craie, jetons ronds (rouge = nous, crème = gardien, jaune = sélection)
-export function Pitch({ t, players, onSlot, small, focus }) {
+export function Pitch({ t, players, onSlot, small, focus, className = '' }) {
   const slots = FORMATIONS[t.formation];
   const xy = FORMATION_XY[t.formation];
   return (
-    <div className={`relative w-full rounded-board overflow-hidden bg-tile ${small ? 'aspect-square' : 'aspect-[3/4]'}`}>
+    <div className={`relative rounded-[10px] overflow-hidden bg-tile ${small ? 'aspect-square w-full' : 'aspect-[3/4]'} ${className || (small ? '' : 'w-full')}`}>
       <svg className="absolute inset-0 w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <g stroke="#5666A8" strokeWidth=".6" fill="none" vectorEffect="non-scaling-stroke">
           <rect x="5" y="3.5" width="90" height="93" rx="1.5" /><line x1="5" y1="50" x2="95" y2="50" /><ellipse cx="50" cy="50" rx="11" ry="8.5" />
@@ -29,14 +31,13 @@ export function Pitch({ t, players, onSlot, small, focus }) {
         const [x, y] = xy[i];
         return (
           <button key={i} onClick={() => onSlot && onSlot(i)} className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center w-[23%]" style={{ left: `${x}%`, top: `${small ? 4 + y * 0.86 : y}%` }}>
-            <div className={`relative ${small ? 'w-10 h-10 text-[16px]' : 'w-11 h-11 text-[18px]'} rounded-full grid place-items-center font-display ${fill}`}>
+            <div className={`relative w-8 h-8 text-[14px] rounded-full grid place-items-center font-display ${fill}`}>
               {r ?? '+'}
               {p && fam < 1 && <span className={`absolute -top-1 -right-1 h-4 min-w-4 px-1 rounded-full text-[9px] font-sans font-extrabold grid place-items-center ${fam >= 0.9 ? 'bg-cream text-navy' : 'bg-yellow text-navy'}`}>{fam >= 0.9 ? '~' : '!'}</span>}
               {p && p.fit < 70 && <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-tile" style={{ background: moodColor(p.fit) }} />}
             </div>
-            <div className="mt-1 px-1.5 rounded-full bg-navy text-[11px] font-bold truncate max-w-full">{p ? fullName(p) : pos}</div>
-            {!small && <div className="text-[10px] text-cream/60 font-bold mt-0.5">{pos}</div>}
-          </button>
+            <div className="mt-0.5 px-1 rounded-full bg-navy text-[10px] font-bold truncate max-w-full leading-[15px]">{p ? fullName(p) : pos}</div>
+                      </button>
         );
       })}
     </div>
@@ -45,14 +46,56 @@ export function Pitch({ t, players, onSlot, small, focus }) {
 
 function Choice({ label, value, options, onChange, desc }) {
   return (
-    <div className="mt-3">
-      <div className="flex justify-between gap-3 mb-1.5"><span className="eyebrow text-muted">{label}</span>{desc && <span className="text-[12px] text-muted text-right font-semibold">{desc}</span>}</div>
+    <div className="mt-2">
+      <div className="flex justify-between gap-2 mb-1"><span className="text-[11px] font-bold text-muted uppercase">{label}</span>{desc && <span className="text-[11px] text-muted text-right font-semibold truncate">{desc}</span>}</div>
       <Seg small value={value} onChange={onChange} options={Object.entries(options).map(([k, v]) => [k, typeof v === 'string' ? v : v.label])} />
     </div>
   );
 }
 
-const ROLE_KEYS = [['captain', 'Capitaine', 'Si c\'est un leader, vos causeries portent plus.'], ['pens', 'Penaltys', 'Celui qui s\'avance au point de penalty.'], ['playmaker', 'Meneur', 'Bon passeur ? Le milieu tourne mieux.'], ['keyAtt', 'Finisseur', 'On le cherche en priorité dans la surface.']];
+const ROLE_KEYS = [['captain', 'Capitaine'], ['pens', 'Penaltys'], ['playmaker', 'Meneur'], ['keyAtt', 'Finisseur']];
+const DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+
+function TrainingWeek() {
+  const { g, act } = useGame();
+  const tr = g.training;
+  const plan = tr.plan || {};
+  const start = g.day - dow(g.day);
+  const sq = squadOf(g, g.user);
+  const fit = avg(sq.filter((p) => p.inj <= 0).map((p) => p.fit));
+  return (
+    <Panel title="Entraînement" right={<span className="text-muted font-semibold">Condition moyenne {Math.round(fit)}</span>}>
+      <div className="text-[11px] font-bold text-muted uppercase mb-1">Thème de la semaine</div>
+      <div className="grid grid-cols-2 gap-1">
+        {Object.entries(TRAINING).map(([k, v]) => (
+          <button key={k} onClick={() => act((d) => { d.training.focus = k; })} title={v.desc} className={`rounded-[8px] px-2 py-1.5 text-left ${tr.focus === k ? 'bg-yellow text-navy' : 'bg-deep/50'}`}>
+            <div className="font-display text-[13px] leading-none">{v.label}</div>
+            <div className={`text-[10px] leading-tight mt-0.5 font-semibold line-clamp-2 ${tr.focus === k ? 'text-navy/70' : 'text-muted'}`}>{v.desc}</div>
+          </button>
+        ))}
+      </div>
+      <Choice label="Intensité" value={tr.intensity} options={INTENSITY} onChange={(v) => act((d) => { d.training.intensity = v; })} desc={tr.intensity === 'high' ? 'Plus de progrès, plus de blessures' : tr.intensity === 'low' ? 'Plus de fraîcheur' : ''} />
+      <div className="text-[11px] font-bold text-muted uppercase mt-3 mb-1">Programme · touchez un jour pour le repos</div>
+      <div className="grid grid-cols-7 gap-1">
+        {DAYS.map((l, i) => {
+          const day = start + i;
+          const sess = sessionOf(g, day);
+          const fixed = sess === 'match' || sess === 'recup' || sess === 'veille';
+          const off = plan[i] === 'repos';
+          const today = day === g.day;
+          return (
+            <button key={i} disabled={fixed} onClick={() => act((d) => { d.training.plan = { ...(d.training.plan || {}) }; if (off) delete d.training.plan[i]; else d.training.plan[i] = 'repos'; })}
+              className={`rounded-[8px] py-1.5 text-center ${sess === 'match' ? 'bg-red' : sess === 'repos' ? 'bg-deep text-muted' : fixed ? 'bg-tile' : 'bg-cream text-navy'} ${today ? 'ring-2 ring-yellow' : ''} disabled:cursor-default`}>
+              <div className="text-[10px] font-extrabold uppercase">{l}</div>
+              <div className="text-[9px] font-bold mt-0.5 leading-tight">{sess === 'train' ? TRAINING[tr.focus]?.label.slice(0, 6) : SESSION[sess].label.split(' ')[0]}</div>
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-[11px] text-muted mt-2 leading-snug">Le lendemain d'un match, c'est récup. La veille, mise en place. Centre d'entraînement niveau {userClub(g).fac.train}/5.</p>
+    </Panel>
+  );
+}
 
 export function Tactics() {
   const { g, act, toast, confirm } = useGame();
@@ -98,68 +141,57 @@ export function Tactics() {
   const slotPos = slot != null && slot !== 'bench' ? FORMATIONS[t.formation][slot] : null;
   const cands = slotPos ? [...sq].sort((a, b) => ovrAt(b, slotPos) * cond(b) - ovrAt(a, slotPos) * cond(a)) : [];
 
-  return (
-    <div className="fade-in">
-      <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4">{Object.keys(FORMATIONS).map((f) => <Chip key={f} active={t.formation === f} onClick={() => changeFormation(f)}>{f}</Chip>)}</div>
-      <div className="grid grid-cols-2 gap-2 mt-3">
-        <div className="rounded-[18px] bg-surface px-3.5 py-2.5"><div className="flex justify-between items-baseline"><span className="eyebrow text-muted">Automatismes</span><span className="font-display text-[18px]">{Math.round(t.fam)}</span></div><Bar value={t.fam} h={5} className="mt-1.5" /></div>
-        <div className="rounded-[18px] bg-surface px-3.5 py-2.5"><div className="flex justify-between items-baseline"><span className="eyebrow text-muted">Cohésion</span><span className="font-display text-[18px]">{Math.round(t.coh)}</span></div><Bar value={t.coh} h={5} className="mt-1.5" /></div>
-      </div>
-      <div className="mt-2"><Pitch t={t} players={players} onSlot={setSlot} focus={slot} /></div>
-      {problems.length > 0 && <div className="mt-2 rounded-[16px] bg-red px-3.5 py-2.5 text-[14px] font-bold">{problems.join(' · ')}</div>}
-      <div className="flex gap-2 mt-3">
-        <Btn className="flex-1" onClick={() => { act((d) => autoLineup(d)); toast('Le staff a fait l\'équipe.', 'good'); }}>Laisser le staff choisir</Btn>
-        <Btn kind="ghost" onClick={() => { act((d) => validateLineup(d)); toast('Onze vérifié.'); }}>Vérifier</Btn>
-      </div>
-      <div className="flex gap-2 mt-3 px-1 text-[13px] text-muted leading-snug"><Spark size={14} className="mt-0.5" /><span>Touchez un jeton pour changer de joueur. « ~ » : poste voisin, « ! » : hors de son poste.</span></div>
-
-      <Title>Sur le banc</Title>
-      <div className="flex flex-wrap gap-2">
-        {t.bench.map((id) => { const p = players[id]; if (!p) return null; return (
-          <span key={id} className="inline-flex items-center gap-1.5 rounded-full bg-surface pl-1 pr-3 py-1 text-[13px]"><PosTag pos={p.pos} line={POS_LINE[p.pos]} /><span className="font-bold">{fullName(p)}</span><span className="font-display text-muted text-[15px]">{ovr(p)}</span></span>
-        ); })}
-        {!t.bench.length && <span className="text-[14px] text-muted">Laissez le staff choisir pour remplir le banc.</span>}
-      </div>
-
-      <Title>Consignes</Title>
-      <Card className="!pt-1">
-        <Choice label="Style de jeu" value={t.style} options={STYLES} onChange={(v) => set('style', v)} />
-        <p className="text-[13px] text-cream/75 mt-2 leading-snug">{STYLES[t.style].desc}</p>
-        <Choice label="Mentalité" value={t.ment} options={MENTALITY} onChange={(v) => set('ment', v)} />
-        <Choice label="Pressing" value={t.press} options={PRESSING} onChange={(v) => set('press', v)} desc={t.press === 'high' ? 'Étouffe leur milieu, use les jambes' : t.press === 'low' ? 'On garde des forces' : ''} />
-        <Choice label="Ligne défensive" value={t.line} options={LINE} onChange={(v) => set('line', v)} desc={t.line === 'high' ? 'Gare aux attaquants rapides' : t.line === 'low' ? 'Solide, mais on attaque moins' : ''} />
-      </Card>
-
-      <Title>Qui fait quoi</Title>
-      <div className="space-y-2">
-        {ROLE_KEYS.map(([k, l, desc]) => { const p = t.roles[k] && players[t.roles[k]]; return (
-          <button key={k} onClick={() => setRole(k)} className="w-full flex items-center justify-between gap-3 rounded-[20px] bg-surface px-3.5 py-3 text-left">
-            <div className="min-w-0"><div className="font-extrabold text-[15px]">{l}</div><div className="text-[13px] text-muted leading-snug">{desc}</div></div>
-            <span className={`shrink-0 text-[14px] font-extrabold ${p ? 'text-yellow' : 'text-muted'}`}>{p ? fullName(p) : 'Choisir'}</span>
-          </button>
-        ); })}
-      </div>
-
-      <Title>Cette semaine à l'entraînement</Title>
+  const pitch = (
+    <Panel title={`Onze · ${t.formation}`} body="p-2 flex flex-col"
+      right={<>
+        <select value={t.formation} onChange={(e) => changeFormation(e.target.value)} aria-label="Système" className="h-7 rounded-full px-2 text-[12px] font-bold bg-deep text-cream border-0">{Object.keys(FORMATIONS).map((f) => <option key={f} value={f}>{f}</option>)}</select>
+        <Btn small kind="cream" className="!h-7 !px-2.5 !text-[12px]" onClick={() => { act((d) => autoLineup(d)); toast('Le staff a fait l\'équipe.', 'good'); }}>Staff</Btn>
+      </>}>
+      <div className="flex-1 min-h-0 flex justify-center"><Pitch t={t} players={players} onSlot={setSlot} focus={slot} className="landscape:h-full portrait:w-full max-w-full" /></div>
+      {problems.length > 0 && <div className="mt-1.5 rounded-[8px] bg-red px-2.5 py-1 text-[12px] font-bold shrink-0">{problems.join(' · ')}</div>}
+    </Panel>
+  );
+  const orders = (
+    <Panel title="Consignes">
       <div className="grid grid-cols-2 gap-2">
-        {Object.entries(TRAINING).map(([k, v]) => (
-          <button key={k} onClick={() => act((d) => { d.training.focus = k; })} className={`rounded-[20px] p-3.5 text-left min-h-[88px] ${g.training.focus === k ? 'bg-yellow text-navy' : 'bg-surface'}`}>
-            <div className="font-display text-[19px] leading-none">{v.label}</div>
-            <div className={`text-[12px] leading-snug mt-1.5 font-semibold ${g.training.focus === k ? 'text-navy/70' : 'text-muted'}`}>{v.desc}</div>
-          </button>
-        ))}
+        <div><div className="flex justify-between text-[11px] font-bold text-muted uppercase"><span>Automatismes</span><span className="text-cream">{Math.round(t.fam)}</span></div><Bar value={t.fam} h={4} className="mt-1" /></div>
+        <div><div className="flex justify-between text-[11px] font-bold text-muted uppercase"><span>Cohésion</span><span className="text-cream">{Math.round(t.coh)}</span></div><Bar value={t.coh} h={4} className="mt-1" /></div>
       </div>
-      <div className="mt-3"><Seg small value={g.training.intensity} onChange={(v) => act((d) => { d.training.intensity = v; })} options={Object.entries(INTENSITY)} /></div>
-      <p className="text-[13px] text-muted mt-2.5 px-1 leading-snug">{g.training.intensity === 'high' ? 'Ils progressent plus vite, récupèrent moins bien, et se blessent deux fois plus.' : g.training.intensity === 'low' ? 'Moins de progrès, plus de fraîcheur.' : 'Le bon compromis entre progrès et fraîcheur.'} Centre d'entraînement : niveau {userClub(g).fac.train} sur 5.</p>
+      <Choice label="Style" value={t.style} options={STYLES} onChange={(v) => set('style', v)} />
+      <div className="text-[11px] text-cream/70 mt-1 leading-snug">{STYLES[t.style].desc}</div>
+      <Choice label="Mentalité" value={t.ment} options={MENTALITY} onChange={(v) => set('ment', v)} />
+      <Choice label="Pressing" value={t.press} options={PRESSING} onChange={(v) => set('press', v)} desc={t.press === 'high' ? 'Use les jambes' : t.press === 'low' ? 'Garde des forces' : ''} />
+      <Choice label="Ligne défensive" value={t.line} options={LINE} onChange={(v) => set('line', v)} desc={t.line === 'high' ? 'Gare à la vitesse' : t.line === 'low' ? 'Solide, moins offensif' : ''} />
+      <div className="text-[11px] font-bold text-muted uppercase mt-3 mb-1">Rôles</div>
+      <div className="grid grid-cols-2 gap-1">
+        {ROLE_KEYS.map(([k, l]) => { const p = t.roles[k] && players[t.roles[k]]; return (
+          <button key={k} onClick={() => setRole(k)} className="rounded-[8px] bg-deep/50 px-2 py-1 text-left min-w-0">
+            <div className="text-[10px] font-bold text-muted uppercase">{l}</div>
+            <div className={`text-[12px] font-extrabold truncate ${p ? 'text-yellow' : 'text-muted'}`}>{p ? fullName(p) : 'Choisir'}</div>
+          </button>
+        ); })}
+      </div>
+      <div className="text-[11px] font-bold text-muted uppercase mt-3 mb-1">Banc</div>
+      <div className="flex flex-wrap gap-1">
+        {t.bench.map((id) => { const p = players[id]; if (!p) return null; return (
+          <span key={id} className="inline-flex items-center gap-1 rounded-full bg-deep/50 pl-0.5 pr-2 py-0.5 text-[11px]"><PosTag pos={p.pos} line={POS_LINE[p.pos]} /><span className="font-bold">{fullName(p)}</span><span className="text-muted">{ovr(p)}</span></span>
+        ); })}
+        {!t.bench.length && <span className="text-[12px] text-muted">Laissez le staff choisir.</span>}
+      </div>
+    </Panel>
+  );
 
+  return (
+    <>
+      <Panes cols="minmax(0,1fr) minmax(0,1.05fr) minmax(0,1fr)" items={[{ k: 'pitch', label: 'Terrain', node: pitch }, { k: 'orders', label: 'Consignes', node: orders }, { k: 'week', label: 'Semaine', node: <TrainingWeek /> }]} />
       <Sheet open={slot != null} onClose={() => setSlot(null)} title={slotPos ? `Qui en ${slotPos} ?` : ''} full>
-        <div className="space-y-2">
+        <div className="space-y-1">
           {cands.map((p) => {
             const r = Math.round(ovrAt(p, slotPos));
             const unavailable = p.inj > 0 || p.susp > 0;
             const inXi = t.xi.includes(p.id);
             return (
-              <button key={p.id} disabled={unavailable} onClick={() => assign(p.id)} className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-[20px] text-left ${t.xi[slot] === p.id ? 'bg-cream text-navy' : 'bg-surface'} disabled:opacity-40`}>
+              <button key={p.id} disabled={unavailable} onClick={() => assign(p.id)} className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[8px] text-left ${t.xi[slot] === p.id ? 'bg-cream text-navy' : 'bg-surface'} disabled:opacity-40`}>
                 <PosTag pos={p.pos} line={POS_LINE[p.pos]} />
                 <div className="min-w-0 flex-1">
                   <div className="font-extrabold truncate">{fullName(p)} {inXi && <span className="text-[12px] font-semibold opacity-60">déjà titulaire</span>}</div>
@@ -174,13 +206,13 @@ export function Tactics() {
       <Sheet open={!!role} onClose={() => setRole(null)} title={ROLE_KEYS.find((r) => r[0] === role)?.[1] || ''}>
         <div className="space-y-2">
           {t.xi.filter(Boolean).map((id) => players[id]).filter(Boolean).sort((a, b) => role === 'pens' || role === 'keyAtt' ? b.a.tir - a.a.tir : role === 'playmaker' ? b.a.pas - a.a.pas : b.age - a.age).map((p) => (
-            <button key={p.id} onClick={() => { act((d) => { d.tactic.roles[role] = p.id; }); setRole(null); }} className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-[20px] text-left ${t.roles[role] === p.id ? 'bg-cream text-navy' : 'bg-surface'}`}>
+            <button key={p.id} onClick={() => { act((d) => { d.tactic.roles[role] = p.id; }); setRole(null); }} className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[8px] text-left ${t.roles[role] === p.id ? 'bg-cream text-navy' : 'bg-surface'}`}>
               <PosTag pos={p.pos} line={POS_LINE[p.pos]} />
               <div className="flex-1 min-w-0"><div className="font-extrabold truncate">{fullName(p)}</div><div className="text-[12px] opacity-70 font-semibold">{role === 'captain' ? `${p.age} ans${p.pers === 'leader' ? ', leader' : ''}` : role === 'playmaker' ? `Passe ${Math.round(p.a.pas)}` : `Finition ${Math.round(p.a.tir)}`}</div></div>
             </button>
           ))}
         </div>
       </Sheet>
-    </div>
+    </>
   );
 }

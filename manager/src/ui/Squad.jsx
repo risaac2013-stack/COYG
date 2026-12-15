@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useGame, Sheet, PosTag, Ovr, Stars, Bar, Chip, Seg, Btn, Empty, Icon, Crest, moodColor, Stat, Spark } from './kit.jsx';
+import { useGame, Sheet, PosTag, Ovr, Stars, Bar, Chip, Seg, Btn, Empty, Icon, Crest, moodColor, Stat, Spark, Panel } from './kit.jsx';
 import { squadOf, academyOf, loanedOut, userClub, releasePlayer, releaseCost, promoteYouth, loanOut, wageBill } from '../game.js';
 import { openTalk, canRecruit } from '../market.js';
 import { ovr, value, potentialRange, potStars, longName, fullName, expectedRole } from '../player.js';
@@ -23,11 +23,11 @@ export function PlayerRow({ p, onClick, right, own = true }) {
   if (own && p.until <= g.season && !p.youth && !(p.loan && p.loan.to === g.user)) flags.push(<Flag key="c" tone="yellow">Fin de contrat</Flag>);
   if (p.loan && p.loan.to === g.user) flags.push(<Flag key="p">Prêté</Flag>);
   return (
-    <button data-row="player" onClick={onClick} className="w-full flex items-center gap-3 px-3.5 py-3 rounded-[20px] bg-surface text-left active:bg-tile transition">
+    <button data-row="player" onClick={onClick} className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[8px] bg-surface text-left active:bg-tile transition">
       <PosTag pos={p.pos} line={POS_LINE[p.pos]} />
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 min-w-0"><span className="font-extrabold truncate">{fullName(p)}</span>{flags}</div>
-        <div className="flex items-center gap-2 mt-1">
+        <div className="flex items-center gap-1.5 min-w-0"><span className="font-extrabold truncate text-[13px]">{fullName(p)}</span>{flags}</div>
+        <div className="flex items-center gap-2 mt-0.5">
           <span className="text-[12px] text-muted w-[40px] shrink-0 font-semibold">{p.age} ans</span>
           <Stars value={potStars(p, own)} size={11} />
           {own && <div className="flex-1 max-w-[64px]"><Bar value={p.fit} h={4} /></div>}
@@ -40,42 +40,97 @@ export function PlayerRow({ p, onClick, right, own = true }) {
   );
 }
 
-const LINES = [['all', 'Tous'], ['G', 'Gardiens'], ['D', 'Défense'], ['M', 'Milieu'], ['A', 'Attaque']];
-const SORTS = { ovr: ['Note', (p) => -ovr(p)], age: ['Âge', (p) => p.age], val: ['Valeur', (p) => -value(p)], fit: ['Forme', (p) => -p.form], wage: ['Salaire', (p) => -p.wage] };
+const LINES = [['all', 'Tous'], ['G', 'G'], ['D', 'Déf'], ['M', 'Mil'], ['A', 'Att']];
+
+// Tableau dense : une ligne par joueur, tri par en-tête
+export const COLS = {
+  pos: { label: 'Pos', cls: 'w-[42px]', sort: (p) => ['G', 'D', 'M', 'A'].indexOf(POS_LINE[p.pos]), cell: (p) => <PosTag pos={p.pos} line={POS_LINE[p.pos]} /> },
+  age: { label: 'Âge', cls: 'w-[34px] text-right', sort: (p) => p.age, cell: (p) => p.age },
+  ovr: { label: 'Note', cls: 'w-[38px] text-right', sort: (p) => -ovr(p), cell: (p) => <Ovr v={ovr(p)} size="sm" /> },
+  pot: { label: 'Pot.', cls: 'w-[62px]', sort: (p, own) => -potStars(p, own), cell: (p, own) => <Stars value={potStars(p, own)} size={10} /> },
+  fit: { label: 'Cond.', cls: 'w-[54px]', sort: (p) => -p.fit, cell: (p) => <span className="flex items-center gap-1"><span className="flex-1"><Bar value={p.fit} h={4} color={p.fit < 60 ? 'bg-red' : p.fit < 80 ? 'bg-cream' : 'bg-yellow'} /></span></span> },
+  mor: { label: 'Mor.', cls: 'w-[34px] text-center', sort: (p) => -p.mor, cell: (p) => <span className="inline-block w-2 h-2 rounded-full" style={{ background: moodColor(p.mor) }} title={`Moral ${Math.round(p.mor)}`} /> },
+  form: { label: 'Forme', cls: 'w-[40px] text-right', sort: (p) => -p.form, cell: (p) => Math.round(p.form) },
+  val: { label: 'Valeur', cls: 'w-[64px] text-right', sort: (p, own, g) => -value(p, g.season), cell: (p, own, g) => money(value(p, g.season)) },
+  wage: { label: 'Salaire', cls: 'w-[60px] text-right', sort: (p) => -p.wage, cell: (p) => money(p.wage) },
+  until: { label: 'Fin', cls: 'w-[42px] text-right', sort: (p) => p.until, cell: (p, own, g) => (p.club ? (p.youth ? '—' : <span className={own && p.until <= g.season ? 'text-yellow font-extrabold' : ''}>{START_YEAR + p.until}</span>) : 'Libre') },
+  club: { label: 'Club', cls: 'w-[110px]', sort: (p, own, g) => (p.club ? g.clubs[p.club].name : 'zzz'), cell: (p, own, g) => (p.club ? <span className="flex items-center gap-1 min-w-0"><Crest club={g.clubs[p.club]} size={14} /><span className="truncate">{g.clubs[p.club].short}</span></span> : <span className="text-yellow font-bold">Libre</span>) },
+};
+
+function flagsOf(g, p, own) {
+  const f = [];
+  if (p.inj > 0) f.push(<Flag key="i" tone="red"><Icon name="cross" size={9} />{p.inj}</Flag>);
+  if (p.susp > 0) f.push(<Flag key="s" tone="red"><Icon name="card" size={9} />{p.susp}</Flag>);
+  if (p.wantsLeave) f.push(<Flag key="w" tone="red">Départ</Flag>);
+  if (p.listed) f.push(<Flag key="l">Vente</Flag>);
+  if (p.loan && p.loan.to === g.user) f.push(<Flag key="p">Prêt</Flag>);
+  if (g.talks[p.id]?.pending) f.push(<Flag key="t" tone="yellow">Offre</Flag>);
+  return f;
+}
+
+export function PlayerTable({ list, cols, own = true, hide = [], onRow, initialSort = 'ovr', limit }) {
+  const { g } = useGame();
+  const [sort, setSort] = useState(initialSort);
+  const [dir, setDir] = useState(1);
+  const key = (p) => (sort === 'name' ? p.ln : COLS[sort].sort(p, own, g));
+  const rows = [...list].sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * dir; }).slice(0, limit || 999);
+  const clickSort = (k) => { if (k === sort) setDir(-dir); else { setSort(k); setDir(1); } };
+  const th = (k, label, cls) => (
+    <th key={k} className={`th font-extrabold h-7 px-1 ${cls} ${hide.includes(k) ? 'portrait:hidden' : ''}`}>
+      <button onClick={() => clickSort(k)} className={`uppercase ${sort === k ? 'text-yellow' : ''}`}>{label}{sort === k ? (dir > 0 ? ' ↓' : ' ↑') : ''}</button>
+    </th>
+  );
+  return (
+    <table className="w-full text-[12px] border-separate border-spacing-0 table-fixed">
+      <thead className="sticky top-0 bg-surface z-[1]">
+        <tr className="text-left">
+          {th('pos', 'Pos', COLS.pos.cls)}
+          {th('name', 'Nom', '')}
+          {cols.map((k) => th(k, COLS[k].label, COLS[k].cls))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((p, i) => (
+          <tr key={p.id} data-row="player" onClick={() => onRow(p)} className={`cursor-pointer active:bg-tile ${i % 2 ? '' : 'bg-deep/30'} hover:bg-tile/60`}>
+            <td className="px-1 h-8 rounded-l-[6px]">{COLS.pos.cell(p)}</td>
+            <td className="px-1 h-8 min-w-0"><span className="flex items-center gap-1 min-w-0"><span className="font-bold truncate text-[13px]">{fullName(p)}</span>{flagsOf(g, p, own)}</span></td>
+            {cols.map((k, j) => <td key={k} className={`px-1 h-8 tabular-nums ${COLS[k].cls} ${hide.includes(k) ? 'portrait:hidden' : ''} ${j === cols.length - 1 ? 'rounded-r-[6px]' : ''}`}>{COLS[k].cell(p, own, g)}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 
 export function Squad() {
   const { g, openPlayer } = useGame();
   const [seg, setSeg] = useState('first');
   const [line, setLine] = useState('all');
-  const [sort, setSort] = useState('ovr');
   const sq = squadOf(g, g.user);
-  const list = seg === 'first' ? sq : seg === 'youth' ? academyOf(g, g.user) : loanedOut(g, g.user);
-  const shown = list.filter((p) => line === 'all' || POS_LINE[p.pos] === line).sort((a, b) => SORTS[sort][1](a) - SORTS[sort][1](b));
+  const youth = academyOf(g, g.user);
+  const loaned = loanedOut(g, g.user);
+  const list = seg === 'first' ? sq : seg === 'youth' ? youth : loaned;
+  const shown = list.filter((p) => line === 'all' || POS_LINE[p.pos] === line);
   const uc = userClub(g);
-  const mor = avg(sq.map((p) => p.mor));
+  const bill = wageBill(g, g.user);
+  const unavailable = sq.filter((p) => p.inj > 0 || p.susp > 0).length;
   return (
-    <div className="fade-in">
-      <div className="grid grid-cols-3 gap-2">
-        <Stat label="Effectif" value={sq.length} sub={`${academyOf(g, g.user).length} au centre`} />
-        <Stat label="Âge moyen" value={avg(sq.map((p) => p.age)).toFixed(1)} />
-        <Stat label="Moral" value={Math.round(mor)} accent={mor > 60 ? 'text-yellow' : 'text-cream'} />
-      </div>
-      <div className="mt-3"><Seg value={seg} onChange={setSeg} options={[['first', 'Équipe première'], ['youth', 'Centre'], ['loan', 'En prêt']]} /></div>
-      <div className="flex gap-2 mt-3 overflow-x-auto no-scrollbar -mx-4 px-4">{LINES.map(([k, l]) => <Chip key={k} active={line === k} onClick={() => setLine(k)}>{l}</Chip>)}</div>
-      <div className="flex items-center gap-1 mt-2 overflow-x-auto no-scrollbar text-[13px] text-muted font-semibold">Tri {Object.entries(SORTS).map(([k, [l]]) => <button key={k} onClick={() => setSort(k)} className={`min-h-[36px] px-2 rounded-full ${sort === k ? 'text-yellow font-extrabold' : ''}`}>{l}</button>)}</div>
-      <div className="space-y-2 mt-1">
-        {shown.length ? shown.map((p) => <PlayerRow key={p.id} p={p} onClick={() => openPlayer(p.id)} />)
-          : <Empty title={seg === 'youth' ? 'Centre vide' : seg === 'loan' ? 'Personne en prêt' : 'Personne ici'} text={seg === 'youth' ? 'Une nouvelle fournée arrive à chaque intersaison. Un meilleur centre de formation sort de meilleurs profils.' : seg === 'loan' ? 'Un jeune qui ne joue pas stagne. En prêt, il progresse au rythme de ses minutes.' : 'Aucun joueur pour ce filtre.'} />}
-      </div>
-      {seg === 'first' && <p className="text-[13px] text-muted mt-3 px-1 font-semibold">Masse salariale : {money(wageBill(g, g.user))} sur {money(uc.wCap)} par semaine.</p>}
-    </div>
+    <Panel className="h-full" body="p-1"
+      title={<span className="flex items-center gap-3">Effectif<span className="font-sans text-[11px] text-muted font-semibold normal-case portrait:hidden">{sq.length} joueurs · {avg(sq.map((p) => p.age)).toFixed(1)} ans de moyenne · {unavailable} indisponible{unavailable > 1 ? 's' : ''} · salaires {money(bill)} / {money(uc.wCap)}</span></span>}
+      right={<>
+        <div className="portrait:hidden"><Seg small value={line} onChange={setLine} options={LINES} /></div>
+        <Seg small value={seg} onChange={setSeg} options={[['first', 'Équipe'], ['youth', `Centre · ${youth.length}`], ['loan', `Prêtés · ${loaned.length}`]]} />
+      </>}>
+      {shown.length ? <PlayerTable list={shown} onRow={(p) => openPlayer(p.id)} cols={seg === 'youth' ? ['age', 'ovr', 'pot', 'mor'] : ['age', 'ovr', 'pot', 'fit', 'mor', 'form', 'val', 'wage', 'until']} hide={['pot', 'form', 'val', 'wage', 'until', 'mor']} />
+        : <Empty title={seg === 'youth' ? 'Centre vide' : seg === 'loan' ? 'Personne en prêt' : 'Personne ici'} text={seg === 'youth' ? 'Une fournée arrive à chaque intersaison.' : seg === 'loan' ? 'Un jeune qui ne joue pas stagne. En prêt, il progresse.' : null} />}
+    </Panel>
   );
 }
 
 function AttrBars({ p }) {
   const keys = p.pos === 'GB' ? ['gar', 'phy', 'pas', 'vit'] : ATTRS.filter((k) => k !== 'gar');
   return (
-    <div className="grid grid-cols-2 gap-x-5 gap-y-3">
+    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
       {keys.map((k) => {
         const v = Math.round(p.a[k]);
         return (
@@ -89,8 +144,8 @@ function AttrBars({ p }) {
   );
 }
 
-const H3 = ({ children }) => <h3 className="font-display text-[20px] leading-none mt-6 mb-3">{children}</h3>;
-const Note = ({ tone = 'red', children }) => <div className={`mt-2 rounded-[16px] px-3.5 py-2.5 text-[14px] font-bold ${tone === 'red' ? 'bg-red text-cream' : 'bg-cream text-navy'}`}>{children}</div>;
+const H3 = ({ children }) => <h3 className="font-display text-[14px] leading-none mt-4 mb-2">{children}</h3>;
+const Note = ({ tone = 'red', children }) => <div className={`mt-2 rounded-[8px] px-2.5 py-1.5 text-[12px] font-bold ${tone === 'red' ? 'bg-red text-cream' : 'bg-cream text-navy'}`}>{children}</div>;
 
 export function PlayerSheet({ pid, onClose }) {
   const { g, act, toast, confirm, openTalk: showTalk } = useGame();
@@ -116,10 +171,9 @@ export function PlayerSheet({ pid, onClose }) {
 
   return (
     <Sheet open={!!p} onClose={onClose} title={longName(p)} full>
-      <div className="relative rounded-tile bg-tile p-4 overflow-hidden">
-        <div className="echo text-[120px] -right-3 -bottom-7">{p.pos}</div>
+      <div className="relative rounded-[10px] bg-tile p-3 overflow-hidden">
         <div className="relative flex items-center gap-4">
-          <div className="w-[72px] h-[72px] rounded-full bg-navy grid place-items-center shrink-0"><Ovr v={o} size="lg" /></div>
+          <div className="w-[52px] h-[52px] rounded-full bg-navy grid place-items-center shrink-0"><Ovr v={o} /></div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2"><PosTag pos={p.pos} line={POS_LINE[p.pos]} /><span className="text-[13px] text-cream/80 font-semibold truncate">{POS_LABEL[p.pos]}</span></div>
             <div className="text-[14px] mt-1.5 font-semibold">{p.age} ans · {p.nat} · {PERSONALITIES[p.pers].label}</div>
@@ -183,7 +237,7 @@ export function PlayerSheet({ pid, onClose }) {
       {p.hist?.length > 0 && <div className="flex gap-1.5 mt-2.5 text-[13px] items-center text-muted font-semibold">5 derniers matchs {p.hist.map((r, i) => <span key={i} className={`px-2 py-0.5 rounded-full font-extrabold text-[12px] ${r >= 7.5 ? 'bg-yellow text-navy' : r >= 6.5 ? 'bg-cream/20 text-cream' : 'bg-red text-cream'}`}>{r.toFixed(1)}</span>)}</div>}
       <div className="text-[13px] text-muted mt-2 font-semibold">En carrière : {p.car.apps + p.st.apps} matchs, {p.car.g + p.st.g} buts.</div>
 
-      <div className="mt-7 space-y-2">
+      <div className="mt-4 space-y-1.5">
         {mine && p.youth && (
           <>
             <Btn className="w-full" onClick={() => { act((d) => promoteYouth(d, p.id)); toast(`${fullName(p)} monte en équipe première.`, 'good'); onClose(); }}>Le faire monter en équipe première</Btn>

@@ -1,8 +1,8 @@
 # Vestiaire : prototype de jeu de gestion de club
 
-Jeu mobile-first (React 18 + Tailwind), jouable sans backend, habillé avec le design system The Gunners Fuse.
+Jeu pour téléphone, pensé d'abord pour l'horizontale (le portrait reste jouable). React 18 + Tailwind, sans backend, habillé avec le design system The Gunners Fuse.
 Sept championnats simulés avec les vrais clubs (compositions 2025-26) ; les joueurs sont générés.
-La carrière est sauvegardée dans le `localStorage` (clé `vestiaire-carriere-v3`, format compacté) après chaque action.
+La carrière est sauvegardée dans le `localStorage` (clé `vestiaire-carriere-v4`, format compacté ; les sauvegardes v3 ne sont pas reprises) après chaque action.
 
 ```
 npm install
@@ -21,6 +21,28 @@ node test/sim.mjs 3 Arsenal  # simule 3 saisons sans interface ; --keep empêche
 - Clubs, couleurs, réputations et capacités sont dans `src/clubs.js`, faciles à éditer. Pas de logos : chaque club
   est un jeton rond à ses couleurs avec son sigle.
 
+## Le calendrier
+
+Le temps avance jour par jour (`g.day`, jour 0 = un lundi de mi-juillet). Le bouton « Continuer » avance jusqu'au
+prochain événement (match, réponse à une offre, message important), au plus deux semaines.
+
+- Deux semaines de préparation, puis la saison démarre seule. Championnat le samedi, coupes et Ligue des champions le mercredi.
+- **Coupes nationales** (FA Cup, Coupe de France, Copa del Rey, Coppa Italia, DFB-Pokal) : élimination directe,
+  D1 et D2 du pays, tour préliminaire pour arriver à une puissance de deux, le plus petit reçoit, tirs au but en cas d'égalité.
+- **Ligue des champions** : 18 clubs qualifiés par le classement de la saison précédente, six journées de phase de ligue,
+  puis quarts, demies et finale. Primes de participation, de victoire et de tour.
+- **Entre deux matchs** : chaque jour a sa séance (récup le lendemain d'un match, mise en place la veille, entraînement
+  ou repos selon le programme). La fraîcheur remonte selon la séance et l'intensité ; un match en coûte beaucoup.
+  La rotation compte.
+- **Négociations** : une offre part, la réponse arrive un à trois jours plus tard (le club, puis l'agent).
+  Pendant ce temps, l'offre est en attente et les jours passent normalement.
+
+## Interface
+
+Six onglets (Accueil, Effectif, Tactique, Matchs, Mercato, Club). À l'horizontale, chaque onglet montre ses panneaux
+côte à côte (`Panes`) et chaque panneau défile seul : pas de page qui défile. En portrait, les mêmes panneaux
+passent en sous-onglets. Les fiches (joueur, négociation) s'ouvrent en tiroir à droite en paysage.
+
 ## Architecture des données
 
 Un seul objet `g` (sérialisable en JSON) décrit toute la carrière :
@@ -30,11 +52,12 @@ Un seul objet `g` (sérialisable en JSON) décrit toute la carrière :
 | `clubs[id]` | identité, `lg` (championnat), réputation, trésorerie, budget transferts `tBudget`, plafond salarial `wCap` (par semaine), sponsor, stade, installations, entraîneur et système IA |
 | `players[id]` | 7 attributs, poste, âge, potentiel caché, personnalité, agent, contrat, état (fraîcheur, moral, forme, satisfaction, blessure, suspension), stats, `club` (propriétaire) et `at` (club où il joue), valeur comptable et amortissement |
 | `leagues[lg]` | clubs, calendrier aller-retour, résultats, journées jouées (`played`) |
-| `weeks`, `md` | nombre de journées de votre championnat, journée en cours |
-| `tactic` / `training` | système, onze, banc, consignes, rôles clés, assimilation, cohésion ; entraînement |
+| `weeks`, `md`, `day` | nombre de journées de votre championnat, journée en cours, jour de la saison |
+| `comps`, `sched`, `uclNext` | coupes et Ligue des champions (tours, tirages, résultats, éliminés), programmation des mercredis, qualifiés pour la saison suivante |
+| `tactic` / `training` | système, onze, banc, consignes, rôles clés, assimilation, cohésion ; thème, intensité et jours de repos (`plan`) |
 | `fin.cur` / `fin.hist` | grand livre de la saison et historique |
 | `ffp`, `board` | fair-play financier (infractions, sanctions) ; confiance et objectif (`objLabel`, `objTarget`) |
-| `inbox`, `offers`, `talks`, `news` | messages, offres reçues, négociations, actualité des autres clubs |
+| `inbox`, `offers`, `talks`, `news` | messages, offres reçues, négociations (`talks[pid].pending` : réponse attendue et sa date), actualité des autres clubs |
 | `history`, `manager`, `summary`, `pendingMoves` | bilans, profil et palmarès, écran de fin de saison, mouvements à appliquer |
 
 ## Modules
@@ -44,10 +67,11 @@ Un seul objet `g` (sérialisable en JSON) décrit toute la carrière :
 - `src/player.js` : note par poste, valeur, salaire de marché, potentiel, progression hebdomadaire.
 - `src/engine.js` : moteur minute par minute (rapide et direct) et `runLite` pour les autres championnats.
 - `src/gen.js` : création du monde, effectifs, académies, barème économique par réputation.
-- `src/game.js` : saison, semaine, finances, mercato IA, direction, FFP, fin de saison, montées et descentes, limogeage.
-- `src/market.js` : négociation en deux temps (club puis agent), clause, surenchère, échanges, prêts, prolongations.
+- `src/game.js` : saison, jours (`advanceDay`, séances, récupération), semaine, finances, mercato IA, direction, FFP, fin de saison, montées et descentes, limogeage.
+- `src/comps.js` : dates, coupes nationales, Ligue des champions, calendrier de l'utilisateur, primes.
+- `src/market.js` : négociation en deux temps (club puis agent) avec délai de réponse, clause, surenchère, échanges, prêts, prolongations.
 - `src/save.js` : sauvegarde compacte (`compact` / `hydrate`).
-- `src/ui/*` : écrans. `kit.jsx` porte les composants du design system (jetons, étincelle, mots en écho, boutons pilule).
+- `src/ui/*` : écrans. `kit.jsx` porte les composants du design system (jetons, étincelle, boutons pilule) et la mise en page (`Panel`, `Panes`, tiroir).
 
 ## Design
 

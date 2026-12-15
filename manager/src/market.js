@@ -63,11 +63,35 @@ function initContract(g, t) {
 }
 
 // Offre au club vendeur
+const liveTime = (g) => g.phase === 'pre' || g.phase === 'season';
+const today = (g) => g.day || 0;
+// Envoi : on vérifie ce qui dépend de nous, puis l'autre camp prend le temps de répondre
 export function offerClub(g, pid, { fee = 0, swap = null, loanPct = 0.5 }) {
   const t = g.talks[pid];
   const p = g.players[pid];
+  const uc = userClub(g);
+  if (t.pending) return t;
+  if (t.kind === 'loan') {
+    t.log.push({ who: 'you', text: `Prêt d'une saison, on prend ${Math.round(loanPct * 100)} % du salaire.` });
+  } else {
+    if (fee > uc.tBudget) { t.log.push({ who: 'you', text: `${money(fee)}, c'est au-dessus de votre budget (${money(uc.tBudget)}).` }); return t; }
+    const swapP = swap ? g.players[swap] : null;
+    t.log.push({ who: 'you', text: `${money(fee)}${swapP ? ` et ${fullName(swapP)}` : ''}.` });
+  }
+  t.pending = { kind: 'club', fee, swap, loanPct, due: today(g) + (t.kind === 'loan' ? rint(1, 2) : rint(1, 3)) };
+  if (!liveTime(g)) resolveTalk(g, t);
+  return t;
+}
+
+function clubReply(g, t) {
+  const { fee, swap, loanPct } = t.pending;
+  delete t.pending;
+  const pid = t.pid;
+  const p = g.players[pid];
+  if (!p || !p.club) { t.status = 'failed'; t.log.push({ who: 'club', text: 'Le joueur n\'est plus disponible.' }); return; }
   const seller = g.clubs[p.club];
   const uc = userClub(g);
+  if (!canRecruit(g).ok) { t.status = 'failed'; t.log.push({ who: 'club', text: 'Le mercato a fermé entre-temps. On en reparlera.' }); return; }
   if (t.kind === 'loan') {
     const sq = squadOf(g, p.club);
     const rank = sq.map((x) => rawAt(x, x.pos)).sort((a, b) => b - a).indexOf(rawAt(p, p.pos));
@@ -81,11 +105,9 @@ export function offerClub(g, pid, { fee = 0, swap = null, loanPct = 0.5 }) {
     t.loan = true;
     return t;
   }
-  if (fee > uc.tBudget) { t.log.push({ who: 'you', text: `${money(fee)}, c'est au-dessus de votre budget (${money(uc.tBudget)}).` }); return t; }
   const swapP = swap ? g.players[swap] : null;
   const swapVal = swapP ? value(swapP, g.season) * rnd(0.55, 0.95) : 0;
   const total = fee + swapVal;
-  t.log.push({ who: 'you', text: `${money(fee)}${swapP ? ` et ${fullName(swapP)}` : ''}.` });
   t.offer = { fee, swap };
   if (p.clause && fee >= p.clause) {
     t.log.push({ who: 'club', text: `Vous payez la clause (${money(p.clause)}). On ne peut pas s'y opposer.` });
@@ -137,30 +159,51 @@ export function evaluateContract(g, t, c) {
 
 export function offerContract(g, pid, c) {
   const t = g.talks[pid];
-  const p = g.players[pid];
+  if (t.pending) return { t };
+  const chk = contractCheck(g, t, c);
+  if (chk.blocked) return { t, blocked: true };
+  if (t.loan) t.log.push({ who: 'you', text: 'On boucle le prêt ?' });
+  else t.log.push({ who: 'you', text: `${money(c.wage)}/sem sur ${c.years} an${c.years > 1 ? 's' : ''}, ${money(c.bonus)} de prime, ${c.clause ? `clause à ${money(c.clause)}` : 'sans clause'}, ${ROLES[c.role].label.toLowerCase()}.` });
+  t.pending = { kind: 'contract', c, due: today(g) + (t.kind === 'renew' ? 1 : rint(1, 2)) };
+  if (!liveTime(g)) { resolveTalk(g, t); return { t, done: t.status === 'done' }; }
+  return { t, sent: true };
+}
+
+// Ce qui bloque avant même d'envoyer : plafond salarial, trésorerie
+function contractCheck(g, t, c) {
+  const p = g.players[t.pid];
   const uc = userClub(g);
   const curWage = p.club === g.user ? p.wage : 0;
   const loanPart = t.loan ? p.wage * (t.loanPct || 0.5) : null;
   const newBill = wageBill(g, g.user) - curWage + (t.loan ? loanPart : c.wage) - (t.swap ? g.players[t.swap].wage : 0);
   if (newBill > uc.wCap) {
     t.log.push({ who: 'you', text: `Impossible : la masse salariale monterait à ${money(newBill)}/sem, au-dessus du plafond (${money(uc.wCap)}/sem).` });
-    return { t, blocked: true };
+    return { blocked: true };
   }
-  if (t.loan) {
-    finalizeLoanIn(g, t);
-    return { t, done: true };
-  }
+  if (t.loan) return {};
   const agentFee = Math.round((t.fee ? t.fee * AGENTS[p.agent].fee : c.wage * 8 * (1 + AGENTS[p.agent].fee * 5)) / 1e3) * 1e3;
   const cash = (t.fee || 0) + c.bonus + agentFee;
   if (t.kind !== 'renew' && cash > uc.balance + 1) {
     t.log.push({ who: 'you', text: `Pas assez en caisse pour l'indemnité, la prime et la commission (${money(cash)}).` });
-    return { t, blocked: true };
+    return { blocked: true };
   }
   if (c.bonus > uc.tBudget && t.kind === 'renew') {
     t.log.push({ who: 'you', text: 'La prime dépasse votre budget transferts.' });
-    return { t, blocked: true };
+    return { blocked: true };
   }
-  t.log.push({ who: 'you', text: `${money(c.wage)}/sem sur ${c.years} an${c.years > 1 ? 's' : ''}, ${money(c.bonus)} de prime, ${c.clause ? `clause à ${money(c.clause)}` : 'sans clause'}, ${ROLES[c.role].label.toLowerCase()}.` });
+  return { agentFee };
+}
+
+function agentReply(g, t) {
+  const { c } = t.pending;
+  delete t.pending;
+  const p = g.players[t.pid];
+  if (!p) { t.status = 'failed'; return; }
+  if (t.kind !== 'renew' && !canRecruit(g).ok) { t.status = 'failed'; t.log.push({ who: 'agent', text: 'Le mercato a fermé entre-temps. Dommage.' }); return; }
+  const chk = contractCheck(g, t, c);
+  if (chk.blocked) { t.log.push({ who: 'agent', text: 'Entre-temps, vos comptes ont bougé. Revenez avec une offre tenable.' }); return; }
+  if (t.loan) { finalizeLoanIn(g, t); return; }
+  const agentFee = chk.agentFee;
   const { ratio, roleSteps } = evaluateContract(g, t, c);
   if (roleSteps >= 2 && (p.pers === 'ambitieux' || t.expRole === 'star')) {
     t.pPatience -= 2;
@@ -168,7 +211,7 @@ export function offerContract(g, pid, c) {
   } else if (ratio >= 1) {
     t.log.push({ who: 'agent', text: 'Ça nous va. On signe.' });
     finalizeContract(g, t, c, agentFee);
-    return { t, done: true };
+    return;
   } else if (ratio >= 0.86) {
     t.pPatience--;
     const nd = Math.round(Math.max(c.wage * 1.02, t.demand * (0.97 + (1 - ratio) * 0.2)) / 50) * 50;
@@ -179,7 +222,26 @@ export function offerContract(g, pid, c) {
     t.log.push({ who: 'agent', text: ratio < 0.7 ? 'Vous plaisantez, j\'espère.' : 'Encore trop loin.' });
   }
   if (t.pPatience <= 0) { t.status = 'failed'; t.log.push({ who: 'agent', text: 'On arrête là.' }); if (t.kind === 'renew') { p.happy = clamp(p.happy - 10, 0, 100); } }
-  return { t };
+}
+
+function resolveTalk(g, t) {
+  const before = t.status;
+  if (t.pending.kind === 'club') clubReply(g, t); else agentReply(g, t);
+  return before;
+}
+// Appelé chaque jour : les réponses arrivent
+export function resolveTalks(g) {
+  for (const t of Object.values(g.talks)) {
+    if (!t.pending || t.pending.due > today(g)) continue;
+    const kind = t.pending.kind;
+    resolveTalk(g, t);
+    const p = g.players[t.pid];
+    if (!p) continue;
+    const who = kind === 'club' ? (p.club && p.club !== g.user ? g.clubs[p.club].name : 'Le club') : `L'agent de ${fullName(p)}`;
+    const last = t.log[t.log.length - 1]?.text || '';
+    if (t.status === 'done') { const m = g.inbox[0]; if (m && m.day === today(g)) { m.stop = true; m.pid = t.pid; } continue; } // la signature a déjà son message
+    push(g, 'talk', `${who} a répondu`, last, { pid: t.pid, stop: true, bad: t.status === 'failed' });
+  }
 }
 
 function finalizeContract(g, t, c, agentFee) {

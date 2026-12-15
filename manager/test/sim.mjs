@@ -28,6 +28,9 @@ while (g.season <= SEASONS && guard++ < 4000) {
       const up = s.moves.filter((m) => m.to === lg && m.why === 'up').map((m) => g.clubs[m.cid].short).join(',');
       console.log(`   ${LEAGUES[lg].short.padEnd(4)} ${g.clubs[t[0].cid].name.padEnd(22)} ${t[0].pts} pts | 2e ${t[1].pts} | dernier ${g.clubs[t.at(-1).cid].short} ${t.at(-1).pts} | montent: ${up}`);
     }
+    console.log('   Coupes : ' + s.cups.map((c) => `${c.short} ${c.winner ? g.clubs[c.winner].short : '??'}`).join(' | ') + ' || vous : ' + s.runs.map((r) => `${r.short} ${r.result}`).join(', ') + (s.ucl ? ' | qualifié LdC' : ''));
+    const cm = Object.values(g.comps).reduce((n, c) => n + c.rounds.filter((r) => r.played).length, 0), ct = Object.values(g.comps).reduce((n, c) => n + c.rounds.length, 0);
+    console.log(`   Tours joués ${cm}/${ct} | jour ${g.day} | forme moy. effectif ${Math.round(squadOf(g, g.user).reduce((a, p) => a + p.fit, 0) / squadOf(g, g.user).length)}`);
   }
 }
 const players = Object.values(g.players);
