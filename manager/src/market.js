@@ -1,7 +1,8 @@
 // Négociations : club vendeur puis joueur/agent. Prolongations. Prêts.
-import { AGENTS, ROLES, DIVISIONS } from './data.js';
+import { AGENTS, ROLES } from './data.js';
+import { ovrForRep, START_YEAR } from './gen.js';
 import { value, ovr, rawAt, demandFor, preferredYears, expectedRole, fullName, longName, marketWage } from './player.js';
-import { squadOf, userClub, wageBill, isWindow, transferPlayer, push } from './game.js';
+import { squadOf, userClub, wageBill, isWindow, transferPlayer, push, simClubs, windows, dirty } from './game.js';
 import { rnd, chance, clamp, money, rint } from './util.js';
 
 export function askingPrice(g, p) {
@@ -12,14 +13,14 @@ export function askingPrice(g, p) {
   let ask = value(p, g.season) * imp;
   const seller = g.clubs[p.club];
   const uc = userClub(g);
-  if (seller.div === uc.div && seller.rep >= uc.rep) ask *= 1.12;
+  if (seller.lg === uc.lg && seller.rep >= uc.rep) ask *= 1.12;
   if (sq.length > 25) ask *= 0.9;
   return Math.round(ask / 1e4) * 1e4;
 }
 
 export function canRecruit(g) {
   if (!isWindow(g)) return { ok: false, why: 'Le mercato est fermé.' };
-  if (g.ffp.ban && (g.phase === 'pre' || g.md < 2)) return { ok: false, why: 'Interdiction de recrutement (sanction FFP) pendant ce mercato.' };
+  if (g.ffp.ban && (g.phase === 'pre' || g.md < windows(g).summer)) return { ok: false, why: 'Sanction du fair-play financier : pas de recrue cet été.' };
   return { ok: true };
 }
 
@@ -31,10 +32,10 @@ export function openTalk(g, pid, kind) {
     pid, kind, status: kind === 'buy' || kind === 'loan' ? 'club' : 'player', season: g.season, md: g.md,
     log: [], jitter: rnd(0.92, 1.12), cPatience: rint(3, 4), pPatience: AGENTS[p.agent].patience, rival: false,
   };
-  if (kind === 'buy') { t.ask = Math.round(askingPrice(g, p) * t.jitter / 1e4) * 1e4; t.log.push({ who: 'club', text: `${g.clubs[p.club].name} est ouvert à la discussion.` }); }
-  if (kind === 'loan') t.log.push({ who: 'club', text: `${g.clubs[p.club].name} étudiera une offre de prêt.` });
-  if (kind === 'free') t.log.push({ who: 'agent', text: `L'agent de ${longName(p)} (${AGENTS[p.agent].label.toLowerCase()}) écoute votre proposition.` });
-  if (kind === 'renew') t.log.push({ who: 'agent', text: `L'agent de ${longName(p)} accepte d'ouvrir les discussions.` });
+  if (kind === 'buy') { t.ask = Math.round(askingPrice(g, p) * t.jitter / 1e4) * 1e4; t.log.push({ who: 'club', text: `${g.clubs[p.club].name} veut bien écouter.` }); }
+  if (kind === 'loan') t.log.push({ who: 'club', text: `${g.clubs[p.club].name} regardera une offre de prêt.` });
+  if (kind === 'free') t.log.push({ who: 'agent', text: `L'agent de ${longName(p)} décroche. ${AGENTS[p.agent].label === 'Requin' ? 'Il a la réputation d\'être gourmand.' : AGENTS[p.agent].label === 'Dur en affaires' ? 'Il ne lâche rien facilement.' : 'Plutôt arrangeant, paraît-il.'}` });
+  if (kind === 'renew') t.log.push({ who: 'agent', text: `L'agent de ${longName(p)} est d'accord pour en parler.` });
   if (kind !== 'buy' && kind !== 'loan') initContract(g, t);
   g.talks[pid] = t;
   return t;
@@ -52,13 +53,13 @@ function initContract(g, t) {
   t.status = 'player';
   // refus de principe
   if (t.kind === 'renew') {
-    if (p.wantsLeave || p.happy < 30) { t.status = 'failed'; t.log.push({ who: 'agent', text: `${fullName(p)} ne souhaite pas prolonger. Il veut partir.` }); return; }
-    if (p.pers === 'ambitieux' && ovr(p) > 30 + uc.rep * 0.55 + 6 && chance(0.5)) { t.status = 'failed'; t.log.push({ who: 'agent', text: `${fullName(p)} estime avoir le niveau d'un club plus ambitieux.` }); return; }
+    if (p.wantsLeave || p.happy < 30) { t.status = 'failed'; t.log.push({ who: 'agent', text: `Inutile d'insister : ${fullName(p)} veut partir.` }); return; }
+    if (p.pers === 'ambitieux' && ovr(p) > ovrForRep(uc.rep) + 6 && chance(0.5)) { t.status = 'failed'; t.log.push({ who: 'agent', text: `${fullName(p)} pense valoir mieux que votre club. Il attend un plus gros appel.` }); return; }
   } else {
     const fromRep2 = p.club ? g.clubs[p.club].rep : 0;
-    if (fromRep2 - uc.rep > 14 && p.age >= 22 && p.age <= 30 && chance(0.55)) { t.status = 'failed'; t.log.push({ who: 'agent', text: `${fullName(p)} ne veut pas rejoindre un club de ce standing.` }); return; }
+    if (fromRep2 - uc.rep > 14 && p.age >= 22 && p.age <= 30 && chance(0.55)) { t.status = 'failed'; t.log.push({ who: 'agent', text: `Sans vouloir vous vexer, ${fullName(p)} vise plus haut que votre club.` }); return; }
   }
-  t.log.push({ who: 'agent', text: `Demande : ${money(t.demand)}/sem, contrat de ${t.years[0]} à ${t.years[1]} ans, rôle souhaité : ${ROLES[t.expRole].label.toLowerCase()}.` });
+  t.log.push({ who: 'agent', text: `On part sur ${money(t.demand)}/sem, ${t.years[0]} à ${t.years[1]} ans, et il veut être ${ROLES[t.expRole].label.toLowerCase()}.` });
 }
 
 // Offre au club vendeur
@@ -70,24 +71,24 @@ export function offerClub(g, pid, { fee = 0, swap = null, loanPct = 0.5 }) {
   if (t.kind === 'loan') {
     const sq = squadOf(g, p.club);
     const rank = sq.map((x) => rawAt(x, x.pos)).sort((a, b) => b - a).indexOf(rawAt(p, p.pos));
-    if (rank < 12) { t.status = 'failed'; t.log.push({ who: 'club', text: `${seller.name} refuse : ${fullName(p)} fait partie de ses cadres.` }); return t; }
-    if (loanPct < 0.5 && chance(0.7)) { t.cPatience--; t.log.push({ who: 'club', text: 'Nous voulons au moins 50 % du salaire pris en charge.' }); if (t.cPatience <= 0) t.status = 'failed'; return t; }
+    if (rank < 12) { t.status = 'failed'; t.log.push({ who: 'club', text: `Non. ${fullName(p)} joue chez nous, il ne part pas en prêt.` }); return t; }
+    if (loanPct < 0.5 && chance(0.7)) { t.cPatience--; t.log.push({ who: 'club', text: 'Prenez au moins la moitié du salaire, sinon rien.' }); if (t.cPatience <= 0) t.status = 'failed'; return t; }
     t.loanPct = loanPct; t.fee = 0;
-    t.log.push({ who: 'club', text: `Accord de principe pour un prêt d'une saison (${Math.round(loanPct * 100)} % du salaire à votre charge).` });
+    t.log.push({ who: 'club', text: `D'accord pour un prêt d'une saison, vous payez ${Math.round(loanPct * 100)} % du salaire.` });
     t.status = 'player';
     initContract(g, t);
     t.demand = p.wage; // un prêt ne change pas le salaire
     t.loan = true;
     return t;
   }
-  if (fee > uc.tBudget) { t.log.push({ who: 'you', text: `Offre de ${money(fee)} impossible : budget transferts insuffisant (${money(uc.tBudget)}).` }); return t; }
+  if (fee > uc.tBudget) { t.log.push({ who: 'you', text: `${money(fee)}, c'est au-dessus de votre budget (${money(uc.tBudget)}).` }); return t; }
   const swapP = swap ? g.players[swap] : null;
   const swapVal = swapP ? value(swapP, g.season) * rnd(0.55, 0.95) : 0;
   const total = fee + swapVal;
-  t.log.push({ who: 'you', text: `Offre : ${money(fee)}${swapP ? ` + ${fullName(swapP)}` : ''}.` });
+  t.log.push({ who: 'you', text: `${money(fee)}${swapP ? ` et ${fullName(swapP)}` : ''}.` });
   t.offer = { fee, swap };
   if (p.clause && fee >= p.clause) {
-    t.log.push({ who: 'club', text: `Clause libératoire de ${money(p.clause)} levée : le club ne peut s'y opposer.` });
+    t.log.push({ who: 'club', text: `Vous payez la clause (${money(p.clause)}). On ne peut pas s'y opposer.` });
     t.fee = fee; t.status = 'player'; initContract(g, t); return t;
   }
   if (total >= t.ask) {
@@ -95,13 +96,13 @@ export function offerClub(g, pid, { fee = 0, swap = null, loanPct = 0.5 }) {
       t.rival = true;
       const rv = Math.round(t.ask * rnd(1.06, 1.2) / 1e4) * 1e4;
       t.ask = rv;
-      const rc = Object.values(g.clubs).filter((c) => c.id !== g.user && c.id !== p.club && c.rep >= uc.rep - 5);
+      const rc = simClubs(g).filter((c) => c.id !== g.user && c.id !== p.club && c.rep >= uc.rep - 5);
       const rname = rc.length ? rc[rint(0, rc.length - 1)].name : 'un autre club';
-      t.log.push({ who: 'club', text: `Coup de théâtre : ${rname} vient de proposer ${money(rv)}. À vous de surenchérir.` });
+      t.log.push({ who: 'club', text: `${rname} vient de mettre ${money(rv)}. Vous suivez ?` });
       return t;
     }
     t.fee = fee; t.swap = swap;
-    t.log.push({ who: 'club', text: `${seller.name} accepte votre offre. Place à la négociation avec le joueur.` });
+    t.log.push({ who: 'club', text: `Marché conclu entre clubs. Reste à convaincre le joueur.` });
     t.status = 'player';
     initContract(g, t);
     return t;
@@ -109,12 +110,12 @@ export function offerClub(g, pid, { fee = 0, swap = null, loanPct = 0.5 }) {
   if (total >= t.ask * 0.8) {
     t.cPatience--;
     t.ask = Math.round(t.ask * rnd(0.96, 0.99) / 1e4) * 1e4;
-    t.log.push({ who: 'club', text: `Contre-proposition : ${money(t.ask)}${swapP ? ` (en tenant compte de ${fullName(swapP)})` : ''}.` });
+    t.log.push({ who: 'club', text: `${money(t.ask)}${swapP ? `, ${fullName(swapP)} compris` : ''}, et on signe.` });
   } else {
     t.cPatience -= total < t.ask * 0.5 ? 2 : 1;
-    t.log.push({ who: 'club', text: total < t.ask * 0.5 ? 'Offre jugée insultante.' : 'Offre rejetée, nous sommes loin du compte.' });
+    t.log.push({ who: 'club', text: total < t.ask * 0.5 ? 'Vous êtes sérieux ? Non.' : 'On est loin du compte.' });
   }
-  if (t.cPatience <= 0) { t.status = 'failed'; t.log.push({ who: 'club', text: `${seller.name} met fin aux discussions.` }); }
+  if (t.cPatience <= 0) { t.status = 'failed'; t.log.push({ who: 'club', text: `${seller.name} raccroche.` }); }
   return t;
 }
 
@@ -142,7 +143,7 @@ export function offerContract(g, pid, c) {
   const loanPart = t.loan ? p.wage * (t.loanPct || 0.5) : null;
   const newBill = wageBill(g, g.user) - curWage + (t.loan ? loanPart : c.wage) - (t.swap ? g.players[t.swap].wage : 0);
   if (newBill > uc.wCap) {
-    t.log.push({ who: 'you', text: `Impossible : la masse salariale passerait à ${money(newBill)}/sem pour un plafond de ${money(uc.wCap)}/sem.` });
+    t.log.push({ who: 'you', text: `Impossible : la masse salariale monterait à ${money(newBill)}/sem, au-dessus du plafond (${money(uc.wCap)}/sem).` });
     return { t, blocked: true };
   }
   if (t.loan) {
@@ -152,32 +153,32 @@ export function offerContract(g, pid, c) {
   const agentFee = Math.round((t.fee ? t.fee * AGENTS[p.agent].fee : c.wage * 8 * (1 + AGENTS[p.agent].fee * 5)) / 1e3) * 1e3;
   const cash = (t.fee || 0) + c.bonus + agentFee;
   if (t.kind !== 'renew' && cash > uc.balance + 1) {
-    t.log.push({ who: 'you', text: `Trésorerie insuffisante pour couvrir indemnité, prime et commission (${money(cash)}).` });
+    t.log.push({ who: 'you', text: `Pas assez en caisse pour l'indemnité, la prime et la commission (${money(cash)}).` });
     return { t, blocked: true };
   }
   if (c.bonus > uc.tBudget && t.kind === 'renew') {
-    t.log.push({ who: 'you', text: 'Prime à la signature supérieure au budget transferts disponible.' });
+    t.log.push({ who: 'you', text: 'La prime dépasse votre budget transferts.' });
     return { t, blocked: true };
   }
-  t.log.push({ who: 'you', text: `Proposition : ${money(c.wage)}/sem, ${c.years} an${c.years > 1 ? 's' : ''}, prime ${money(c.bonus)}, ${c.clause ? `clause ${money(c.clause)}` : 'sans clause'}, rôle ${ROLES[c.role].label.toLowerCase()}.` });
+  t.log.push({ who: 'you', text: `${money(c.wage)}/sem sur ${c.years} an${c.years > 1 ? 's' : ''}, ${money(c.bonus)} de prime, ${c.clause ? `clause à ${money(c.clause)}` : 'sans clause'}, ${ROLES[c.role].label.toLowerCase()}.` });
   const { ratio, roleSteps } = evaluateContract(g, t, c);
   if (roleSteps >= 2 && (p.pers === 'ambitieux' || t.expRole === 'star')) {
     t.pPatience -= 2;
-    t.log.push({ who: 'agent', text: `Hors de question : ${fullName(p)} veut un rôle de ${ROLES[t.expRole].label.toLowerCase()}.` });
+    t.log.push({ who: 'agent', text: `Non. ${fullName(p)} vient pour être ${ROLES[t.expRole].label.toLowerCase()}, pas moins.` });
   } else if (ratio >= 1) {
-    t.log.push({ who: 'agent', text: 'Marché conclu ! Mon client accepte.' });
+    t.log.push({ who: 'agent', text: 'Ça nous va. On signe.' });
     finalizeContract(g, t, c, agentFee);
     return { t, done: true };
   } else if (ratio >= 0.86) {
     t.pPatience--;
     const nd = Math.round(Math.max(c.wage * 1.02, t.demand * (0.97 + (1 - ratio) * 0.2)) / 50) * 50;
     t.demand = Math.round((t.demand * 0.6 + nd * 0.4) / 50) * 50;
-    t.log.push({ who: 'agent', text: `On se rapproche. ${fullName(p)} descendrait à ${money(Math.round(t.demand / 50) * 50)}/sem avec ces conditions.` });
+    t.log.push({ who: 'agent', text: `On se rapproche. Avec ça, il descendrait à ${money(Math.round(t.demand / 50) * 50)}/sem.` });
   } else {
     t.pPatience -= ratio < 0.7 ? 2 : 1;
-    t.log.push({ who: 'agent', text: ratio < 0.7 ? 'Vous plaisantez ? Revenez avec une offre sérieuse.' : 'C\'est encore trop loin de nos attentes.' });
+    t.log.push({ who: 'agent', text: ratio < 0.7 ? 'Vous plaisantez, j\'espère.' : 'Encore trop loin.' });
   }
-  if (t.pPatience <= 0) { t.status = 'failed'; t.log.push({ who: 'agent', text: 'L\'agent claque la porte : fin des négociations.' }); if (t.kind === 'renew') { p.happy = clamp(p.happy - 10, 0, 100); } }
+  if (t.pPatience <= 0) { t.status = 'failed'; t.log.push({ who: 'agent', text: 'On arrête là.' }); if (t.kind === 'renew') { p.happy = clamp(p.happy - 10, 0, 100); } }
   return { t };
 }
 
@@ -190,7 +191,7 @@ function finalizeContract(g, t, c, agentFee) {
     uc.balance -= c.bonus + agentFee; uc.tBudget = Math.max(0, uc.tBudget - c.bonus);
     g.fin.cur.exp.fees += c.bonus + agentFee;
     p.happy = clamp(p.happy + 15, 0, 100); p.mor = clamp(p.mor + 8, 0, 100); p.wantsLeave = false;
-    push(g, 'contract', `${fullName(p)} prolonge`, `${longName(p)} prolonge jusqu'en ${2027 + p.until} : ${money(c.wage)}/sem.`, { good: true });
+    push(g, 'contract', `${fullName(p)} prolonge`, `Signé jusqu'en ${START_YEAR + p.until}, à ${money(c.wage)}/sem.`, { good: true });
     return;
   }
   const fee = t.fee || 0;
@@ -199,11 +200,11 @@ function finalizeContract(g, t, c, agentFee) {
     const seller = p.club;
     transferPlayer(g, swapP, seller, 0, { years: Math.max(1, swapP.until - g.season + 1), wage: swapP.wage });
   }
-  const fromName = p.club ? g.clubs[p.club].name : 'agent libre';
+  const fromName = p.club ? g.clubs[p.club].name : 'libre';
   transferPlayer(g, p, g.user, fee, { years: c.years, wage: c.wage, clause: c.clause || null, role: c.role });
   uc.balance -= c.bonus + agentFee; g.fin.cur.exp.fees += c.bonus + agentFee;
   g.tactic.coh = clamp(g.tactic.coh - 3, 0, 100);
-  push(g, 'transfer', `Arrivée : ${fullName(p)}`, `${longName(p)} (${ovr(p)}) rejoint le club${fee ? ` pour ${money(fee)}` : ' librement'} (${fromName}). Contrat de ${c.years} an${c.years > 1 ? 's' : ''}, ${money(c.wage)}/sem.${swapP ? ` ${longName(swapP)} part dans l'autre sens.` : ''}`, { good: true });
+  push(g, 'transfer', `${fullName(p)} signe`, `${longName(p)} (${ovr(p)}) arrive${fee ? ` de ${fromName} pour ${money(fee)}` : ' libre'}. ${c.years} an${c.years > 1 ? 's' : ''}, ${money(c.wage)}/sem.${swapP ? ` ${longName(swapP)} fait le chemin inverse.` : ''}`, { good: true });
   g.news.unshift({ id: 'n' + Date.now(), text: `${longName(p)} : ${fromName} → ${uc.name}${fee ? ` (${money(fee)})` : ' (libre)'}.`, season: g.season, md: g.md });
 }
 
@@ -212,9 +213,10 @@ function finalizeLoanIn(g, t) {
   t.status = 'done';
   p.loan = { from: p.club, to: g.user, pct: t.loanPct || 0.5 };
   p.at = g.user; p.starts = 0; p.seen = 0; p.role = t.expRole; p.happy = 70;
+  dirty(g);
   g.tactic.coh = clamp(g.tactic.coh - 2, 0, 100);
-  t.log.push({ who: 'agent', text: 'Le joueur est ravi de venir s\'aguerrir chez vous.' });
-  push(g, 'transfer', `Prêt : ${fullName(p)}`, `${longName(p)} arrive en prêt de ${g.clubs[p.club].name} jusqu'à la fin de saison (${Math.round((t.loanPct || 0.5) * 100)} % du salaire à votre charge).`, { good: true });
+  t.log.push({ who: 'agent', text: 'Il a hâte de jouer chez vous.' });
+  push(g, 'transfer', `${fullName(p)} arrive en prêt`, `Prêté par ${g.clubs[p.club].name} jusqu'à l'été. Vous payez ${Math.round((t.loanPct || 0.5) * 100)} % du salaire.`, { good: true });
 }
 
 export function suggestContract(g, t) {

@@ -33,7 +33,7 @@ export const uid = (p = 'x') => `${p}${(_id++).toString(36)}${Math.floor(Math.ra
 export function money(v, opts = {}) {
   const neg = v < 0; const a = Math.abs(v);
   let s;
-  if (a >= 1e6) s = (a / 1e6).toFixed(a >= 1e8 ? 0 : a >= 1e7 ? 1 : 2).replace(/\.?0+$/, '') + ' M€';
+  if (a >= 1e6) { s = (a / 1e6).toFixed(a >= 1e8 ? 0 : a >= 1e7 ? 1 : 2); if (s.includes('.')) s = s.replace(/0+$/, '').replace(/\.$/, ''); s = s.replace('.', ',') + ' M€'; }
   else if (a >= 1e3) s = Math.round(a / 1e3) + ' k€';
   else s = Math.round(a) + ' €';
   return (neg ? '−' : opts.sign && v > 0 ? '+' : '') + s;

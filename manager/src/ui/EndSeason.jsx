@@ -1,63 +1,90 @@
 import React from 'react';
-import { useGame, Crest, Btn, Card, Title, Stat, Icon } from './kit.jsx';
-import { nextSeason, takeJob, squadOf, OBJ, userClub } from '../game.js';
+import { useGame, Crest, Btn, Card, Title, Stat, Spark, Echo } from './kit.jsx';
+import { nextSeason, takeJob, squadOf, userClub } from '../game.js';
 import { openTalk } from '../market.js';
 import { ovr, fullName, longName } from '../player.js';
-import { DIVISIONS, POS_LINE } from '../data.js';
+import { LEAGUES, SIM_LEAGUES } from '../clubs.js';
 import { money } from '../util.js';
+
+const clubName = (g, cid) => g.clubs[cid]?.name || '?';
+
+function Moves({ g, s }) {
+  const leagues = [s.lg, ...SIM_LEAGUES.filter((k) => k !== s.lg)];
+  return (
+    <div className="space-y-2">
+      {leagues.map((lg) => {
+        const L = LEAGUES[lg];
+        const champ = s.champs.find((c) => c.lg === lg);
+        const up = s.moves.filter((m) => m.to === lg && m.why === 'up');
+        const down = s.moves.filter((m) => m.from === lg && m.why === 'down');
+        const po = s.playoffs[lg];
+        const final = po?.games.find((x) => x.final);
+        return (
+          <div key={lg} className={`rounded-[18px] px-3.5 py-3 ${lg === s.lg ? 'bg-cream text-navy' : 'bg-surface'}`}>
+            <div className="flex items-center gap-2">
+              <span className="eyebrow opacity-60 w-[86px] shrink-0 truncate">{L.short}</span>
+              <Spark size={14} />
+              <b className="truncate text-[14px]">{champ ? clubName(g, champ.cid) : ''}</b>
+            </div>
+            {up.length > 0 && <div className="text-[13px] font-semibold mt-1.5"><span className={`inline-block rounded-full px-2 mr-1.5 text-[11px] font-extrabold ${lg === s.lg ? 'bg-navy text-cream' : 'bg-yellow text-navy'}`}>Montent</span>{up.map((m) => clubName(g, m.cid)).join(', ')}</div>}
+            {down.length > 0 && <div className="text-[13px] font-semibold mt-1.5"><span className="inline-block rounded-full px-2 mr-1.5 text-[11px] font-extrabold bg-red text-cream">Descendent</span>{down.map((m) => clubName(g, m.cid)).join(', ')}</div>}
+            {final && <div className="text-[12px] font-semibold opacity-70 mt-1.5">Finale des barrages : {clubName(g, final.h)} {final.hg}–{final.ag} {clubName(g, final.a)}{final.tab ? ', aux tirs au but' : ''}</div>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export function EndSeason() {
   const { g, act, confirm, openTalk: show, toast, setTab } = useGame();
   const s = g.summary;
   const uc = userClub(g);
+  const L = LEAGUES[s.lg];
   const expiring = squadOf(g, g.user).filter((p) => p.until <= g.season && !p.loan);
-  const headline = s.champion ? 'Champions !' : s.promoted ? 'Promus !' : s.relegated ? 'Relégués' : `${s.pos}e place`;
-  const go = () => { act((d) => nextSeason(d)); setTab('home'); toast('Nouvelle saison : le mercato d\'été est ouvert.', 'good'); };
+  const headline = s.champion ? 'Champions' : s.promoted ? 'Ça monte' : s.relegated ? 'Relégués' : `${s.pos}e sur ${s.n}`;
+  const tone = s.champion || s.promoted ? 'bg-yellow text-navy on-light' : s.relegated ? 'bg-red text-cream' : 'bg-tile text-cream';
+  const go = () => { act((d) => nextSeason(d)); setTab('home'); toast('Nouvelle saison. Le mercato d\'été est ouvert.', 'good'); };
   return (
-    <div className="fixed inset-0 z-40 bg-night overflow-y-auto">
+    <div className="fixed inset-0 z-40 bg-navy overflow-y-auto">
       <div className="mx-auto max-w-[480px] px-4 pt-6 pb-28">
-        <div className={`rounded-3xl p-5 border ${s.champion || s.promoted ? 'border-pitch/50 bg-gradient-to-br from-[#153f2c] to-surface' : s.relegated ? 'border-red/40 bg-gradient-to-br from-[#3a1518] to-surface' : 'border-line bg-surface'}`}>
-          <div className="flex items-center gap-3"><Crest club={uc} size={44} /><div><div className="text-[13px] text-muted">Bilan {s.label} · {DIVISIONS[s.div].name}</div><div className="font-display text-[40px] font-bold leading-none mt-1 pop-in">{headline}</div></div></div>
-          <div className="grid grid-cols-2 gap-2 mt-4">
-            <Stat label="Points" value={s.pts} />
-            <Stat label="Victoires-nuls-défaites" value={`${s.w}-${s.d}-${s.l}`} />
-            <Stat label="Buts" value={`${s.gf}:${s.ga}`} />
-            <Stat label="Board" value={Math.round(s.conf)} accent={s.dConf >= 0 ? 'text-pitch' : 'text-red'} sub={`${s.dConf >= 0 ? '+' : ''}${Math.round(s.dConf)}`} />
-          </div>
-        </div>
-
-        <Card className="mt-3">
-          <div className="text-[13px] text-muted">Objectif : {OBJ[s.obj].label.toLowerCase()}</div>
-          <div className="font-semibold mt-1">{s.verdict}</div>
-          {s.sacked && <div className="text-red font-semibold mt-2">Le board a décidé de se séparer de vous.</div>}
-        </Card>
-
-        <Card className="mt-3">
-          <div className="flex items-center justify-between"><div className="font-semibold">Fair-play financier</div><span className={`text-[13px] font-semibold ${s.ffp.ok ? 'text-pitch' : 'text-red'}`}>{s.ffp.ok ? 'Conforme' : 'Sanctionné'}</span></div>
-          <p className="text-[14px] text-muted mt-1">{s.ffp.verdict}</p>
-          <div className="grid grid-cols-2 gap-2 mt-2">
-            <Stat label="Résultat FFP" value={money(s.ffp.result, { sign: true })} accent={s.ffp.result >= 0 ? 'text-pitch' : 'text-red'} />
-            <Stat label="Trésorerie" value={money(s.balance)} />
-          </div>
-        </Card>
-
-        <Title>Distinctions</Title>
-        <div className="space-y-2">
-          {s.topScorer && <Card className="!p-3"><div className="text-[13px] text-muted">Meilleur buteur de la division</div><div className="font-semibold">{s.topScorer.name} ({s.topScorer.club}) · {s.topScorer.g} buts</div></Card>}
-          {s.best && <Card className="!p-3"><div className="text-[13px] text-muted">Joueur de la saison au club</div><div className="font-semibold">{s.best.name} · note moyenne {s.best.r}</div></Card>}
-          {s.young && <Card className="!p-3"><div className="text-[13px] text-muted">Révélation (moins de 22 ans)</div><div className="font-semibold">{s.young.name}, {s.young.age} ans · {s.young.r}</div></Card>}
-        </div>
-
-        <Title>Mouvements</Title>
-        <Card className="space-y-2 text-[14px]">
-          {DIVISIONS.map((d, di) => (
-            <div key={di}>
-              <div className="flex items-center gap-2"><Icon name="trophy" size={16} className="text-amber" /><span className="text-muted">{d.name} :</span><b className="truncate">{g.clubs[s.champions[di]].name}</b></div>
-              {s.up[di].length > 0 && <div className="text-pitch ml-6">Montent : {s.up[di].map((c) => g.clubs[c].name).join(', ')}</div>}
-              {s.down[di].length > 0 && <div className="text-red ml-6">Descendent : {s.down[di].map((c) => g.clubs[c].name).join(', ')}</div>}
+        <div className={`relative overflow-hidden rounded-board p-5 ${tone}`}>
+          <Echo className="text-[150px] -right-4 -bottom-10">{s.champion ? '1er' : `${s.pos}e`}</Echo>
+          <div className="relative">
+            <div className="flex items-center gap-3"><Crest club={uc} size={44} /><div className="eyebrow opacity-70">{s.label} · {L.name}</div></div>
+            <div className="font-display text-[54px] leading-[0.9] mt-4 pop-in">{headline}</div>
+            <div className="grid grid-cols-4 gap-2 mt-5">
+              {[['Points', s.pts], ['Bilan', `${s.w}-${s.d}-${s.l}`], ['Buts', `${s.gf}:${s.ga}`], ['Direction', `${s.dConf >= 0 ? '+' : ''}${Math.round(s.dConf)}`]].map(([l, v]) => (
+                <div key={l}><div className="eyebrow opacity-60 truncate">{l}</div><div className="font-display text-[22px] leading-none mt-1">{v}</div></div>
+              ))}
             </div>
-          ))}
+          </div>
+        </div>
+
+        <Card tone="cream" className="mt-2">
+          <div className="eyebrow text-navy/60">On vous demandait : {(s.obj || '').toLowerCase()}</div>
+          <div className="font-bold text-[16px] mt-1.5 leading-snug">{s.verdict}</div>
+          {s.sacked && <div className="mt-3 rounded-[12px] bg-red text-cream px-3 py-2 font-extrabold text-[14px]">La direction a décidé de se passer de vous.</div>}
         </Card>
+
+        <Card className="mt-2">
+          <div className="flex items-center justify-between gap-2"><div className="font-display text-[20px] leading-none">Fair-play financier</div><span className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-extrabold ${s.ffp.ok ? 'bg-yellow text-navy' : 'bg-red text-cream'}`}>{s.ffp.ok ? 'Validé' : 'Sanction'}</span></div>
+          <p className="text-[14px] text-cream/80 mt-2 font-semibold">{s.ffp.verdict}</p>
+          <div className="grid grid-cols-2 gap-2 mt-3">
+            <Stat small label="Résultat" value={money(s.ffp.result, { sign: true })} accent={s.ffp.result >= 0 ? 'text-yellow' : 'text-red'} />
+            <Stat small label="En caisse" value={money(s.balance)} />
+          </div>
+        </Card>
+
+        <Title>Les noms de la saison</Title>
+        <div className="space-y-2">
+          {s.topScorer && <Card className="!p-3.5"><div className="eyebrow text-muted">Meilleur buteur · {L.short}</div><div className="font-bold mt-1">{s.topScorer.name}, {s.topScorer.club} · <span className="text-yellow">{s.topScorer.g} buts</span></div></Card>}
+          {s.best && <Card className="!p-3.5"><div className="eyebrow text-muted">Le meilleur chez vous</div><div className="font-bold mt-1">{s.best.name} · <span className="text-yellow">{s.best.r} de moyenne</span></div></Card>}
+          {s.young && <Card className="!p-3.5"><div className="eyebrow text-muted">La révélation, 21 ans max</div><div className="font-bold mt-1">{s.young.name}, {s.young.age} ans · <span className="text-yellow">{s.young.r}</span></div></Card>}
+        </div>
+
+        <Title>Ce qui bouge</Title>
+        <Moves g={g} s={s} />
 
         {!s.sacked && (
           <>
@@ -65,21 +92,21 @@ export function EndSeason() {
             {expiring.length ? (
               <div className="space-y-2">
                 {expiring.map((p) => (
-                  <div key={p.id} className="flex items-center gap-3 rounded-2xl bg-surface border border-line px-3 py-2">
-                    <span className="flex-1 min-w-0"><span className="font-semibold">{longName(p)}</span><span className="text-[13px] text-muted"> · {p.pos} · {p.age + 1} ans · {ovr(p)}</span></span>
-                    <Btn small kind="ghost" onClick={() => { const t = act((d) => openTalk(d, p.id, 'renew')); show(p.id); if (t.status === 'failed') toast(`${fullName(p)} refuse de prolonger.`, 'bad'); }}>Prolonger</Btn>
+                  <div key={p.id} className="flex items-center gap-3 rounded-[18px] bg-surface px-3 py-2.5">
+                    <span className="flex-1 min-w-0"><span className="font-bold">{longName(p)}</span><span className="text-[12px] text-muted font-semibold"> · {p.pos} · {p.age + 1} ans · {ovr(p)}</span></span>
+                    <Btn small kind="ghost" onClick={() => { const t = act((d) => openTalk(d, p.id, 'renew')); show(p.id); if (t.status === 'failed') toast(`${fullName(p)} ne veut pas rester.`, 'bad'); }}>Prolonger</Btn>
                   </div>
                 ))}
-                <p className="text-[13px] text-muted px-1">Sans accord, ces joueurs partiront libres.</p>
+                <p className="text-[13px] text-muted px-1 font-semibold">Sans accord, ils partent libres.</p>
               </div>
-            ) : <p className="text-[14px] text-muted px-1">Aucun contrat n'arrive à échéance.</p>}
+            ) : <p className="text-[14px] text-muted px-1 font-semibold">Personne en fin de contrat.</p>}
           </>
         )}
       </div>
       <div className="fixed bottom-0 inset-x-0">
-        <div className="mx-auto max-w-[480px] p-4 bg-gradient-to-t from-night via-night to-transparent">
-          <Btn className="w-full" onClick={() => expiring.length && !s.sacked ? confirm('Passer à la saison suivante ?', `${expiring.length} joueur${expiring.length > 1 ? 's partiront' : ' partira'} libre${expiring.length > 1 ? 's' : ''} : ${expiring.map(fullName).join(', ')}.`, go) : go()}>
-            {s.sacked ? 'Continuer' : 'Passer à la saison suivante'}
+        <div className="mx-auto max-w-[480px] p-4 bg-navy/95 backdrop-blur border-t border-line">
+          <Btn className="w-full" onClick={() => expiring.length && !s.sacked ? confirm('On passe à la suite ?', `${expiring.length > 1 ? 'Ils partiront' : 'Il partira'} libre${expiring.length > 1 ? 's' : ''} : ${expiring.map(fullName).join(', ')}.`, go) : go()}>
+            {s.sacked ? 'Continuer' : 'Saison suivante'}
           </Btn>
         </div>
       </div>
@@ -90,24 +117,27 @@ export function EndSeason() {
 export function Sacked() {
   const { g, act, toast, replace, setTab } = useGame();
   return (
-    <div className="fixed inset-0 z-40 bg-night overflow-y-auto">
+    <div className="fixed inset-0 z-40 bg-navy overflow-y-auto">
       <div className="mx-auto max-w-[480px] px-4 pt-8 pb-10">
-        <div className="rounded-3xl p-5 border border-red/40 bg-gradient-to-br from-[#3a1518] to-surface">
-          <div className="text-[13px] text-red font-semibold">Communiqué officiel</div>
-          <div className="font-display text-[38px] font-bold leading-tight mt-1">Vous êtes limogé</div>
-          <p className="text-[15px] text-muted mt-2">{g.sackReason}</p>
+        <div className="relative overflow-hidden rounded-board p-5 bg-red">
+          <Echo className="text-[130px] -right-3 -bottom-8">Out</Echo>
+          <div className="relative">
+            <div className="eyebrow text-cream/70">Communiqué du club</div>
+            <div className="font-display text-[44px] leading-[0.95] mt-2">Merci pour tout</div>
+            <p className="text-[15px] text-cream/85 mt-3 font-semibold">{g.sackReason}</p>
+          </div>
         </div>
-        <Title>Propositions de poste</Title>
+        <Title>Le téléphone sonne</Title>
         <div className="space-y-2">
           {(g.jobOffers || []).map((cid) => { const c = g.clubs[cid]; return (
-            <button key={cid} onClick={() => { act((d) => takeJob(d, cid)); setTab('home'); toast(`Bienvenue à ${c.name} !`, 'good'); }} className="w-full flex items-center gap-3 p-3 rounded-2xl border border-line bg-surface text-left">
-              <Crest club={c} size={38} />
-              <div className="flex-1 min-w-0"><div className="font-semibold truncate">{c.name}</div><div className="text-[13px] text-muted">{DIVISIONS[c.div].name} · trésorerie {money(c.balance)}</div></div>
-              <span className="text-pitch font-semibold text-[14px]">Signer</span>
+            <button key={cid} onClick={() => { act((d) => takeJob(d, cid)); setTab('home'); toast(`Bienvenue à ${c.name}.`, 'good'); }} className="w-full flex items-center gap-3 p-3.5 rounded-tile bg-surface text-left active:scale-[.98] transition">
+              <Crest club={c} size={40} />
+              <div className="flex-1 min-w-0"><div className="font-bold truncate">{c.name}</div><div className="text-[12px] text-muted font-semibold">{LEAGUES[c.lg].name} · {money(c.balance)} en caisse</div></div>
+              <span className="rounded-full bg-yellow text-navy font-extrabold text-[13px] px-3 py-1.5">Signer</span>
             </button>
           ); })}
         </div>
-        <Btn kind="ghost" className="w-full mt-4" onClick={() => { try { localStorage.removeItem('vestiaire-carriere-v1'); } catch {} replace(null); }}>Nouvelle carrière</Btn>
+        <Btn kind="ghost" className="w-full mt-4" onClick={() => { try { localStorage.removeItem('vestiaire-carriere-v3'); } catch {} replace(null); }}>Nouvelle carrière</Btn>
       </div>
     </div>
   );

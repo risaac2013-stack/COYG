@@ -442,3 +442,44 @@ export function sideRating(side) {
   const s = side.str || computeStrength(side);
   return Math.round((s.att + s.mid + s.def + s.gk) / 4);
 }
+
+// Version allégée pour les championnats que l'utilisateur ne suit pas :
+// même calcul de force et d'occasions, sans fatigue minute par minute ni changements tactiques.
+export function runLite(home, away) {
+  const m = createMatch(home, away, { interactive: false });
+  const H = home, A = away;
+  for (let min = 1; min <= 92; min++) {
+    m.min = min; m.half = min > 45 ? 2 : 1;
+    if (min === 46) refresh(m);
+    const sh = H.str, sa = A.str;
+    const pH = (sh.mid * sh.mid) / (sh.mid * sh.mid + sa.mid * sa.mid);
+    m.possH += pH; m.ticks++;
+    const atkHome = Math.random() < pH;
+    const atk = atkHome ? H : A, def = atkHome ? A : H;
+    const as = atkHome ? sh : sa, ds = atkHome ? sa : sh;
+    const styleF = atk.tactic.style === 'direct' ? 1.12 : atk.tactic.style === 'possession' ? 0.93 : 1;
+    let cp = (0.15 * Math.pow(as.att / Math.max(20, ds.def), 1.1) * styleF * (1 + atk.mom)) / (0.5 + (atkHome ? pH : 1 - pH));
+    if (Math.random() < clamp(cp, 0.02, 0.4)) chanceEvent(m, atk, def);
+    H.mom *= 0.85; A.mom *= 0.85;
+    for (const side of [H, A]) {
+      if (Math.random() < 0.019) cardEvent(m, side, false);
+      else if (Math.random() < 0.0007) cardEvent(m, side, true);
+    }
+  }
+  for (const side of [H, A]) {
+    if (Math.random() < 0.14) {
+      const arr = onPitch(side);
+      if (arr.length) { m.min = rint(5, 88); injuryEvent(m, side, pick(arr)[0]); }
+    }
+    for (const id in side.live) {
+      const p = side.live[id];
+      if (!(p.on || p.endMin != null)) continue;
+      p.mins = Math.max(1, (p.endMin ?? 90) - p.startMin);
+      const pf = side.tactic.press === 'high' ? 1.35 : side.tactic.press === 'low' ? 0.85 : 1;
+      p.fit = clamp(p.fit - p.mins * 0.135 * pf * (1.35 - p.a.phy / 140), 0, 100);
+    }
+  }
+  m.min = 90; m.done = true;
+  finalize(m);
+  return m;
+}

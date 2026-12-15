@@ -1,31 +1,65 @@
 import React, { useMemo, useState } from 'react';
-import { Crest, Btn, Seg, Card, Stars, Icon } from './kit.jsx';
-import { newWorld, teamLevel, ovrForRep } from '../gen.js';
-import { startCareer, squadOf, wageBill } from '../game.js';
-import { DIVISIONS } from '../data.js';
+import { Crest, Btn, Seg, Card, Stars, Icon, Spark, Chip } from './kit.jsx';
+import { newWorld, teamLevel } from '../gen.js';
+import { startCareer } from '../game.js';
+import { LEAGUES, COUNTRIES } from '../clubs.js';
 import { money } from '../util.js';
 
-const PALETTE = ['#e11d48', '#2563eb', '#16a34a', '#f59e0b', '#7c3aed', '#0f172a', '#ffffff', '#facc15', '#0891b2', '#ea580c', '#be185d', '#111827'];
+const PALETTE = ['#D7202F', '#131A3A', '#F6F2E8', '#F2E58F', '#1F6FD1', '#0B7A3E', '#6B1E3C', '#F07D1A', '#111111', '#7FB8E8', '#5B2A86', '#FFFFFF'];
 
-function difficulty(c, di) {
-  const d = DIVISIONS[di];
-  const t = (c.rep - d.rep[0]) / (d.rep[1] - d.rep[0]);
-  if (di === 0 && t > 0.7) return ['Favori', 'text-sky'];
-  if (t > 0.65) return ['Ambitieux', 'text-pitch'];
-  if (t > 0.35) return ['Équilibré', 'text-ink'];
-  return ['Survie', 'text-amber'];
+// Étiquette de difficulté selon le rang de réputation dans le championnat
+function difficulty(rank, n, tier) {
+  const t = rank / n;
+  if (tier === 1 && rank <= 2) return 'Favori';
+  if (tier === 1 && t <= 0.3) return 'Europe';
+  if (tier === 2 && t <= 0.25) return 'Montée';
+  if (t <= 0.6) return 'Milieu de tableau';
+  return 'Survie';
+}
+
+function Cover() {
+  // Tableau tactique : jetons ronds, flèches fines jaunes terminées par l'étincelle
+  const reds = [[200, 228], [128, 176], [272, 176], [168, 120], [244, 112]];
+  const creams = [[200, 62], [150, 92], [256, 84]];
+  return (
+    <div className="relative rounded-board bg-tile overflow-hidden">
+      <svg viewBox="0 0 400 300" className="w-full block" aria-hidden="true">
+        <g stroke="#5666A8" strokeWidth="2" fill="none">
+          <rect x="24" y="18" width="352" height="264" rx="6" />
+          <line x1="24" y1="150" x2="376" y2="150" />
+          <circle cx="200" cy="150" r="38" />
+          <rect x="128" y="18" width="144" height="52" />
+          <rect x="128" y="230" width="144" height="52" />
+        </g>
+        <g stroke="#F2E58F" strokeWidth="2.6" fill="none" strokeLinecap="round">
+          <path d="M200 228 C170 210 150 196 132 182" />
+          <path d="M132 176 C170 150 214 128 238 116" />
+          <path d="M248 108 C238 88 222 76 206 70" />
+        </g>
+        {creams.map(([x, y], i) => <circle key={'c' + i} cx={x} cy={y} r="11" fill="#F6F2E8" />)}
+        {reds.map(([x, y], i) => <circle key={'r' + i} cx={x} cy={y} r="11" fill="#D7202F" />)}
+        <circle cx="244" cy="112" r="11" fill="#F2E58F" />
+        <g transform="translate(190 52)">
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((a, i) => <line key={a} x1="10" y1={i % 2 ? 1.5 : -1} x2="10" y2="4" stroke="#F2E58F" strokeWidth="2.4" strokeLinecap="round" transform={`rotate(${a} 10 10)`} />)}
+          <circle cx="10" cy="10" r="5" fill="#D7202F" /><circle cx="10" cy="10" r="1.8" fill="#F2E58F" />
+        </g>
+      </svg>
+    </div>
+  );
 }
 
 export function Setup({ onStart }) {
   const [step, setStep] = useState(0);
   const [world, setWorld] = useState(() => newWorld({}));
-  const [div, setDiv] = useState(2);
+  const [cc, setCc] = useState('ENG');
+  const [lg, setLg] = useState('ENG1');
   const [sel, setSel] = useState(null);
   const [name, setName] = useState('');
   const [mode, setMode] = useState('pick');
-  const [custom, setCustom] = useState({ name: '', short: '', colors: ['#16a34a', '#ffffff'], div: 2, ambition: 'modeste' });
+  const [custom, setCustom] = useState({ name: '', short: '', colors: ['#D7202F', '#F6F2E8'], lg: 'FRA2', ambition: 'modeste' });
 
-  const clubs = useMemo(() => world.divs[div].clubs.map((id) => world.clubs[id]).sort((a, b) => b.rep - a.rep), [world, div]);
+  const leaguesOf = (c) => Object.keys(LEAGUES).filter((k) => LEAGUES[k].cc === c && LEAGUES[k].sim);
+  const clubs = useMemo(() => world.leagues[lg].clubs.map((id) => world.clubs[id]).sort((a, b) => b.rep - a.rep), [world, lg]);
   const levelOf = (cid) => Math.round(teamLevel(Object.values(world.players).filter((p) => p.at === cid)));
 
   const start = () => {
@@ -33,81 +67,76 @@ export function Setup({ onStart }) {
     let userClubId = sel;
     let cust = null;
     if (mode === 'create') {
-      const d = DIVISIONS[custom.div];
-      const ids = w.divs[custom.div].clubs.map((id) => w.clubs[id]).sort((a, b) => a.rep - b.rep);
-      const target = custom.ambition === 'modeste' ? ids[1] : custom.ambition === 'moyen' ? ids[5] : ids[9];
-      userClubId = target.id;
-      const t = custom.ambition === 'modeste' ? 0.15 : custom.ambition === 'moyen' ? 0.5 : 0.85;
-      cust = { name: custom.name.trim() || 'FC Nouveau', short: (custom.short.trim() || custom.name.trim().slice(0, 3) || 'NOU').toUpperCase().slice(0, 3), colors: custom.colors, rep: Math.round(d.rep[0] + t * (d.rep[1] - d.rep[0])) };
+      const list = w.leagues[custom.lg].clubs.map((id) => w.clubs[id]).sort((a, b) => a.rep - b.rep);
+      userClubId = list[0].id; // prend la place du plus petit budget
+      const reps = list.map((c) => c.rep);
+      const rep = custom.ambition === 'modeste' ? reps[0] - 1 : custom.ambition === 'moyen' ? reps[Math.floor(reps.length / 2)] : reps[Math.floor(reps.length * 0.8)];
+      const nm = custom.name.trim() || 'FC Nouveau';
+      cust = { name: nm, short: (custom.short.trim() || nm.replace(/^(FC|AS|SC|US)\s+/i, '').slice(0, 3)).toUpperCase().slice(0, 3), colors: custom.colors, rep };
     }
-    const g = startCareer(w, { userClubId, managerName: name.trim() || 'Le coach', custom: cust });
-    onStart(g);
+    onStart(startCareer(w, { userClubId, managerName: name.trim() || 'Le coach', custom: cust }));
   };
 
   if (step === 0) return (
-    <div className="mx-auto max-w-[480px] min-h-full flex flex-col px-5 pt-10 pb-8 bg-night">
-      <div className="relative rounded-3xl overflow-hidden border border-line">
-        <svg viewBox="0 0 400 300" className="w-full block" aria-hidden="true">
-          <defs>
-            <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0f3a26" /><stop offset="1" stopColor="#0a1f16" /></linearGradient>
-            <radialGradient id="lt" cx=".5" cy="0" r=".9"><stop offset="0" stopColor="#3be38b" stopOpacity=".35" /><stop offset="1" stopColor="#3be38b" stopOpacity="0" /></radialGradient>
-          </defs>
-          <rect width="400" height="300" fill="url(#pg)" />
-          {[0, 1, 2, 3, 4, 5, 6].map((i) => <rect key={i} x="0" y={i * 44} width="400" height="22" fill="#ffffff" opacity=".025" />)}
-          <g stroke="#e8eef5" strokeOpacity=".5" strokeWidth="2" fill="none">
-            <rect x="30" y="20" width="340" height="260" rx="2" />
-            <line x1="30" y1="150" x2="370" y2="150" />
-            <circle cx="200" cy="150" r="40" />
-            <rect x="130" y="20" width="140" height="50" />
-            <rect x="130" y="230" width="140" height="50" />
-          </g>
-          {[[200, 60], [120, 110], [280, 110], [160, 190], [240, 190], [200, 250]].map(([x, y], i) => (
-            <g key={i}><circle cx={x} cy={y} r="9" fill={i === 5 ? '#f5b942' : '#3be38b'} /><circle cx={x} cy={y} r="14" fill="none" stroke="#3be38b" strokeOpacity=".3" /></g>
-          ))}
-          <g stroke="#4aa8ff" strokeWidth="2.5" fill="none" strokeDasharray="6 6"><path d="M200 250 Q150 220 160 190" /><path d="M160 190 Q200 150 280 110" /><path d="M280 110 Q260 70 200 60" /></g>
-          <rect width="400" height="300" fill="url(#lt)" />
-        </svg>
+    <div className="mx-auto max-w-[480px] min-h-full flex flex-col px-5 pt-8 pb-8 bg-navy">
+      <div className="relative border border-cream/25 rounded-board p-4 pt-9 pb-5 overflow-hidden">
+        <div className="absolute top-3 left-4 eyebrow text-cream/70">The Gunners Fuse</div>
+        <div className="absolute top-3 right-4 eyebrow text-cream/70">Mode carrière</div>
+        <Cover />
+        <div className="relative mt-5">
+          <div className="echo text-[118px] -left-2 -top-6">Banc</div>
+          <h1 className="relative font-display text-[76px] leading-[.85]">Vestiaire</h1>
+          <p className="relative text-[17px] text-cream/85 mt-3 leading-snug max-w-[34ch]">Sept championnats, les vrais clubs, un banc de touche. À vous de voir jusqu'où vous les emmenez.</p>
+        </div>
+        <div className="flex items-center justify-between mt-5 eyebrow text-cream/60">
+          <span>PL · EFL · L1 · L2 · LaLiga · Serie A · BL</span>
+          <span>2026/27</span>
+        </div>
       </div>
-      <h1 className="font-display text-[52px] font-bold leading-[1.02] mt-7">Vestiaire</h1>
-      <p className="text-[17px] text-muted mt-2 leading-relaxed">Prenez les rênes d'un club, de la troisième division jusqu'au titre. Recrutez sous plafond salarial, faites éclore vos jeunes, survivez au fair-play financier et au jugement du board.</p>
       <div className="mt-6 space-y-3">
         <label className="block">
-          <span className="text-[13px] text-muted">Votre nom d'entraîneur</span>
-          <input id="mgr-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. : A. Martin" className="mt-1 w-full h-12 rounded-xl bg-surface border border-line px-4 text-[16px] outline-none focus:border-pitch" />
+          <span className="eyebrow text-muted">Votre nom sur le banc</span>
+          <input id="mgr-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="A. Martin" className="mt-1.5 w-full h-12 rounded-full bg-surface px-5 text-[16px] font-semibold outline-none focus:ring-2 focus:ring-yellow" />
         </label>
-        <Btn className="w-full" onClick={() => setStep(1)}>Nouvelle carrière</Btn>
+        <Btn className="w-full" onClick={() => setStep(1)}>Choisir un club</Btn>
       </div>
-      <p className="text-[13px] text-muted mt-auto pt-8">Clubs, joueurs et compétitions sont entièrement fictifs. La progression est sauvegardée automatiquement dans ce navigateur.</p>
+      <p className="text-[12px] text-muted mt-auto pt-8 leading-relaxed">Clubs réels, effectifs 2025-26. Les joueurs, eux, sont inventés. La partie se sauvegarde toute seule dans ce navigateur.</p>
     </div>
   );
 
+  const L = LEAGUES[lg];
   return (
-    <div className="mx-auto max-w-[480px] min-h-full flex flex-col bg-night">
-      <div className="sticky top-0 z-10 bg-night/95 backdrop-blur border-b border-line px-4 py-3 flex items-center gap-2">
+    <div className="mx-auto max-w-[480px] min-h-full flex flex-col bg-navy">
+      <div className="sticky top-0 z-10 bg-navy/95 backdrop-blur px-4 py-3 flex items-center gap-2 border-b border-line">
         <button onClick={() => setStep(0)} className="w-11 h-11 -ml-2 grid place-items-center text-muted" aria-label="Retour"><Icon name="back" /></button>
-        <div className="font-display text-xl font-bold flex-1">Choisir son club</div>
-        <button onClick={() => { setWorld(newWorld({})); setSel(null); }} className="text-[13px] text-sky font-semibold min-h-[44px] px-2">Nouveau monde</button>
+        <div className="font-display text-[24px] leading-none flex-1">Votre club</div>
+        <button onClick={() => { setWorld(newWorld({})); setSel(null); }} className="text-[13px] text-yellow font-bold min-h-[44px] px-2">Regénérer les effectifs</button>
       </div>
       <div className="px-4 pt-3 pb-32 space-y-3">
-        <Seg value={mode} onChange={setMode} options={[['pick', 'Club existant'], ['create', 'Créer mon club']]} />
+        <Seg value={mode} onChange={setMode} options={[['pick', 'Prendre un club'], ['create', 'Créer le mien']]} />
         {mode === 'pick' ? (
           <>
-            <Seg small value={div} onChange={(d) => { setDiv(d); setSel(null); }} options={DIVISIONS.map((d) => [d.id, d.name])} />
-            <p className="text-[13px] text-muted px-1">{div === 2 ? 'Le grand chemin : partir d\'en bas avec peu de moyens.' : div === 1 ? 'Un cran au-dessus : la montée est à portée.' : 'L\'élite : pression maximale, budgets conséquents.'}</p>
+            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4">
+              {COUNTRIES.map(([k, label]) => <Chip key={k} active={cc === k} onClick={() => { setCc(k); setLg(leaguesOf(k)[0]); setSel(null); }}>{label}</Chip>)}
+            </div>
+            {leaguesOf(cc).length > 1 && <Seg small value={lg} onChange={(v) => { setLg(v); setSel(null); }} options={leaguesOf(cc).map((k) => [k, LEAGUES[k].name])} />}
+            <div className="flex items-start gap-2 px-1 pt-1">
+              <Spark size={16} className="mt-0.5" />
+              <p className="text-[13px] text-muted leading-snug">{L.name} : {world.leagues[lg].clubs.length} clubs, {(world.leagues[lg].clubs.length - 1) * 2} journées. {L.tier === 1 ? `${L.rel} descentes.` : `${L.auto} montées directes${L.playoff ? ' et des barrages' : ''}.`}</p>
+            </div>
             <div className="space-y-2">
-              {clubs.map((c) => {
-                const [dl, dc] = difficulty(c, div);
-                const lvl = levelOf(c.id);
+              {clubs.map((c, i) => {
+                const on = sel === c.id;
                 return (
-                  <button key={c.id} onClick={() => setSel(c.id)} className={`w-full flex items-center gap-3 p-3 rounded-2xl border text-left transition ${sel === c.id ? 'border-pitch bg-pitch/10' : 'border-line bg-surface'}`}>
-                    <Crest club={c} size={38} />
+                  <button key={c.id} onClick={() => setSel(c.id)} className={`w-full flex items-center gap-3 p-3 rounded-[20px] text-left transition ${on ? 'bg-cream text-navy' : 'bg-surface'}`}>
+                    <Crest club={c} size={42} />
                     <div className="flex-1 min-w-0">
-                      <div className="font-semibold truncate">{c.name}</div>
-                      <div className="text-[13px] text-muted">Niveau {lvl} · Trésorerie {money(c.balance)} · {c.cap.toLocaleString('fr-FR')} places</div>
+                      <div className="font-extrabold truncate">{c.name}</div>
+                      <div className={`text-[12px] font-semibold ${on ? 'text-navy/65' : 'text-muted'}`}>Niveau {levelOf(c.id)} · {money(c.balance)} en caisse · {Math.round(c.cap / 1000)} k places</div>
                     </div>
-                    <div className="text-right">
-                      <Stars value={Math.max(0.5, (c.rep - 35) / 11)} size={12} />
-                      <div className={`text-[13px] font-semibold ${dc}`}>{dl}</div>
+                    <div className="text-right shrink-0">
+                      <Stars value={Math.max(0.5, (c.rep - 45) / 9.5)} size={11} />
+                      <div className={`text-[12px] font-extrabold mt-0.5 ${on ? 'text-reddeep' : 'text-yellow'}`}>{difficulty(i + 1, clubs.length, L.tier)}</div>
                     </div>
                   </button>
                 );
@@ -115,41 +144,43 @@ export function Setup({ onStart }) {
             </div>
           </>
         ) : (
-          <Card className="space-y-4">
+          <Card className="space-y-5">
             <div className="flex items-center gap-4">
-              <Crest club={{ name: custom.name || 'Mon club', short: (custom.short || custom.name.slice(0, 3) || 'NOU').toUpperCase().slice(0, 3), colors: custom.colors }} size={64} />
+              <Crest club={{ name: custom.name || 'Mon club', short: (custom.short || custom.name.slice(0, 3) || 'NOU').toUpperCase().slice(0, 3), colors: custom.colors }} size={68} />
               <div className="flex-1 space-y-2">
-                <input id="club-name" value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} placeholder="Nom du club" className="w-full h-11 rounded-xl bg-night border border-line px-3 text-[16px] outline-none focus:border-pitch" />
-                <input id="club-short" value={custom.short} maxLength={3} onChange={(e) => setCustom({ ...custom, short: e.target.value })} placeholder="Sigle (3 lettres)" className="w-full h-11 rounded-xl bg-night border border-line px-3 text-[16px] uppercase outline-none focus:border-pitch" />
+                <input id="club-name" value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} placeholder="Nom du club" className="w-full h-11 rounded-full bg-deep px-4 text-[16px] font-semibold outline-none focus:ring-2 focus:ring-yellow" />
+                <input id="club-short" value={custom.short} maxLength={3} onChange={(e) => setCustom({ ...custom, short: e.target.value })} placeholder="Sigle, 3 lettres" className="w-full h-11 rounded-full bg-deep px-4 text-[16px] font-semibold uppercase outline-none focus:ring-2 focus:ring-yellow" />
               </div>
             </div>
             {[0, 1].map((k) => (
               <div key={k}>
-                <div className="text-[13px] text-muted mb-1">{k === 0 ? 'Couleur principale' : 'Couleur secondaire'}</div>
+                <div className="eyebrow text-muted mb-2">{k === 0 ? 'Couleur du maillot' : 'Deuxième couleur'}</div>
                 <div className="flex flex-wrap gap-2">
                   {PALETTE.map((c) => (
                     <button key={c} onClick={() => { const cs = [...custom.colors]; cs[k] = c; setCustom({ ...custom, colors: cs }); }} aria-label={`Couleur ${c}`}
-                      className={`w-9 h-9 rounded-full border-2 ${custom.colors[k] === c ? 'border-pitch scale-110' : 'border-line'}`} style={{ background: c }} />
+                      className={`w-9 h-9 rounded-full ${custom.colors[k] === c ? 'ring-[3px] ring-yellow ring-offset-2 ring-offset-surface' : ''}`} style={{ background: c }} />
                   ))}
                 </div>
               </div>
             ))}
             <div>
-              <div className="text-[13px] text-muted mb-1">Division de départ</div>
-              <Seg small value={custom.div} onChange={(d) => setCustom({ ...custom, div: d })} options={[[2, DIVISIONS[2].name], [1, DIVISIONS[1].name]]} />
+              <div className="eyebrow text-muted mb-2">Championnat</div>
+              <div className="flex flex-wrap gap-2">
+                {['ENG2', 'FRA2', 'ENG1', 'FRA1', 'ESP1', 'ITA1', 'GER1'].map((k) => <Chip key={k} active={custom.lg === k} onClick={() => setCustom({ ...custom, lg: k })}>{LEAGUES[k].name}</Chip>)}
+              </div>
             </div>
             <div>
-              <div className="text-[13px] text-muted mb-1">Moyens du club</div>
-              <Seg small value={custom.ambition} onChange={(a) => setCustom({ ...custom, ambition: a })} options={[['modeste', 'Modestes'], ['moyen', 'Moyens'], ['riche', 'Confortables']]} />
-              <p className="text-[13px] text-muted mt-2">Le club créé remplace un club fictif de la division et hérite d'un effectif généré à sa mesure.</p>
+              <div className="eyebrow text-muted mb-2">Moyens</div>
+              <Seg small value={custom.ambition} onChange={(a) => setCustom({ ...custom, ambition: a })} options={[['modeste', 'Petit budget'], ['moyen', 'Dans la moyenne'], ['riche', 'Gros moyens']]} />
+              <p className="text-[13px] text-muted mt-3 leading-snug">Votre club prend la place du plus petit budget du championnat, qui descend d'un étage. Effectif généré à votre niveau.</p>
             </div>
           </Card>
         )}
       </div>
       <div className="fixed bottom-0 inset-x-0 z-20">
-        <div className="mx-auto max-w-[480px] p-4 bg-gradient-to-t from-night via-night to-transparent">
+        <div className="mx-auto max-w-[480px] p-4 bg-navy/95 backdrop-blur border-t border-line">
           <Btn className="w-full" disabled={mode === 'pick' && !sel} onClick={start}>
-            {mode === 'pick' ? (sel ? `Signer à ${world.clubs[sel].name}` : 'Sélectionnez un club') : 'Fonder le club et commencer'}
+            {mode === 'pick' ? (sel ? `Signer à ${world.clubs[sel].name}` : 'Choisissez un club') : 'Fonder le club'}
           </Btn>
         </div>
       </div>

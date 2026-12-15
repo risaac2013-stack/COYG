@@ -1,9 +1,11 @@
-import { DIVISIONS, TEAMS_PER_DIV, clubNames, MANAGER_NAMES, STYLES } from './data.js';
-import { genPlayer, marketWage, value, rawAt } from './player.js';
+import { MANAGER_NAMES, STYLES } from './data.js';
+import { LEAGUES, CLUBS } from './clubs.js';
+import { genPlayer, marketWage, value, rawAt, wageAt } from './player.js';
 import { rnd, rint, pick, shuffle, clamp, uid, gauss } from './util.js';
 
-export const START_YEAR = 2027;
-export const ovrForRep = (rep) => 30 + rep * 0.55;
+export const START_YEAR = 2026;
+export const ovrForRep = (rep) => 41 + rep * 0.43;
+const country = (c) => LEAGUES[c.lg].cc;
 
 const SQUAD_TEMPLATE = ['GB', 'GB', 'DC', 'DC', 'DC', 'DC', 'DD', 'DD', 'DG', 'DG', 'MDC', 'MDC', 'MC', 'MC', 'MC', 'MOC', 'AG', 'AG', 'AD', 'AD', 'BU', 'BU'];
 const USER_EXTRA = ['GB', 'MC', 'BU'];
@@ -19,7 +21,7 @@ export function genSquad(club, season, size = 22) {
     let target = starter ? base + gauss(1.5, 3) : base - rnd(2, 8);
     let age;
     if (!starter && Math.random() < 0.35) { age = rint(18, 21); target -= rnd(0, 4); }
-    const p = genPlayer({ pos, target, age, club: club.id });
+    const p = genPlayer({ pos, target, age, club: club.id, country: country(club) });
     p.at = club.id;
     p.until = season + rint(0, 3);
     p.wage = Math.round(marketWage(p) * rnd(0.85, 1.12) / 50) * 50;
@@ -38,9 +40,9 @@ export function genYouth(club, season, count, level) {
     const age = rint(15, 17);
     const target = base + gauss(0, 4);
     const potBoost = 10 + level * 3 + gauss(0, 7) + (Math.random() < 0.07 + level * 0.015 ? rnd(8, 16) : 0);
-    const p = genPlayer({ pos: pick(posPool), target, age, club: club.id, youth: true, pot: target + Math.max(4, potBoost) + (17 - age) * 2.5 });
+    const p = genPlayer({ pos: pick(posPool), target, age, club: club.id, country: country(club), youth: true, pot: target + Math.max(4, potBoost) + (17 - age) * 2.5 });
     p.at = club.id;
-    p.wage = 150 + level * 50;
+    p.wage = 300 + level * 150;
     p.until = season + 2;
     p.role = 'espoir';
     p.joined = season;
@@ -66,48 +68,47 @@ export function roundRobin(ids) {
   return [...rounds, ...second];
 }
 
-export function newWorld({ managerName = 'Vous', pickClubId = null, custom = null, demo = false } = {}) {
-  const names = shuffle(clubNames());
+export function newWorld({ demo = false } = {}) {
   const clubs = {};
   const players = {};
-  const divs = [];
-  let k = 0;
-  DIVISIONS.forEach((d, di) => {
-    const ids = [];
-    for (let i = 0; i < TEAMS_PER_DIV; i++) {
-      const n = names[k++];
-      const rep = Math.round(d.rep[1] - (i / (TEAMS_PER_DIV - 1)) * (d.rep[1] - d.rep[0]) + rnd(-2, 2));
-      const c = makeClub(n, rep, di);
+  const leagues = {};
+  for (const lg in LEAGUES) {
+    leagues[lg] = { clubs: [] };
+    for (const row of CLUBS[lg]) {
+      const c = makeClub(row, lg);
       clubs[c.id] = c;
-      ids.push(c.id);
+      leagues[lg].clubs.push(c.id);
     }
-    divs.push({ clubs: ids });
-  });
+  }
   const season = 1;
   for (const cid in clubs) {
     const c = clubs[cid];
+    if (!LEAGUES[c.lg].sim) continue;
     for (const p of genSquad(c, season, 22)) players[p.id] = p;
   }
-  // agents libres
-  for (let i = 0; i < 40; i++) {
-    const p = genPlayer({ pos: pick(['GB', 'DC', 'DD', 'DG', 'MDC', 'MC', 'MOC', 'AG', 'AD', 'BU']), target: rnd(46, 70) });
+  for (let i = 0; i < 90; i++) {
+    const p = genPlayer({ pos: pick(['GB', 'DC', 'DD', 'DG', 'MDC', 'MC', 'MOC', 'AG', 'AD', 'BU']), target: rnd(56, 74) });
     p.club = null; p.at = null; p.until = 0;
     players[p.id] = p;
   }
-  return { clubs, players, divs, season, demo };
+  return { clubs, players, leagues, season, demo };
 }
 
-export function makeClub(n, rep, div) {
-  const d = DIVISIONS[div];
-  const capT = clamp((rep - d.rep[0]) / (d.rep[1] - d.rep[0]), 0, 1);
-  const cap = Math.round((d.cap[0] + capT * (d.cap[1] - d.cap[0])) / 500) * 500;
+// Masse salariale de référence pour un niveau de club (€/semaine)
+export const refBill = (rep) => 22 * wageAt(ovrForRep(rep) - 0.5);
+export const facLevel = (rep) => clamp(Math.round((rep - 38) / 11), 1, 5);
+
+export function makeClub([name, short, c1, c2, rep, cap], lg) {
+  const L = LEAGUES[lg];
+  const id = 'c' + short + lg.slice(0, 2).toLowerCase() + Math.floor(Math.random() * 1296).toString(36);
+  const fac = facLevel(rep);
   return {
-    id: uid('c'), name: n.name, short: n.short, city: n.city, colors: n.colors, rep, div,
-    cap, fac: { train: clamp(Math.round(1 + capT * 2 + (2 - div)), 1, 5), youth: clamp(Math.round(1 + capT * 2 + (2 - div) * 0.7), 1, 5) },
-    balance: Math.round(((d.sponsor[0] + d.sponsor[1]) * (1.2 + capT * 2.2)) / 1e5) * 1e5,
+    id, name, short, colors: [c1, c2], rep, lg, cap,
+    fac: { train: fac, youth: clamp(fac + rint(-1, 1), 1, 5) },
+    balance: Math.round(refBill(rep) * 52 * rnd(0.35, 0.6) / 1e5) * 1e5,
     tBudget: 0, wCap: 0, mgr: pick(MANAGER_NAMES), style: pick(Object.keys(STYLES)),
     formation: pick(['4-4-2', '4-3-3', '4-2-3-1', '4-4-2', '4-3-3', '3-5-2', '4-1-4-1']), fam: 75, coh: 65,
-    ticket: d.ticket,
+    ticket: Math.round(L.ticket * (0.75 + (rep - 50) / 110)),
   };
 }
 

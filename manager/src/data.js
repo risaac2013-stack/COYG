@@ -1,39 +1,5 @@
-// Données fictives : clubs, villes, noms, postes, formations.
-// Aucun club, joueur ou compétition réel.
-
-export const DIVISIONS = [
-  { id: 0, name: 'Ligue Élite', short: 'L1', tv: 14e6, tvBonus: 9e6, sponsor: [6e6, 16e6], ticket: 34, cap: [22000, 58000], wageCap: [180e3, 420e3], ffpLoss: 9e6, rep: [70, 84] },
-  { id: 1, name: 'Ligue Pro', short: 'L2', tv: 4.5e6, tvBonus: 2.5e6, sponsor: [1.4e6, 3.6e6], ticket: 21, cap: [9000, 24000], wageCap: [60e3, 140e3], ffpLoss: 3e6, rep: [55, 68] },
-  { id: 2, name: 'National Pro', short: 'N1', tv: 1.1e6, tvBonus: 0.6e6, sponsor: [0.45e6, 1.1e6], ticket: 14, cap: [3500, 11000], wageCap: [22e3, 55e3], ffpLoss: 1e6, rep: [40, 54] },
-];
-
-export const TEAMS_PER_DIV = 12;
-export const PROMO = 2; // promus / relégués par division
-
-const CITIES = [
-  'Port-Aubrac', 'Valmont', 'Saint-Ardent', 'Brennac', 'Lormes', 'Hautval', 'Castelroc', 'Mirande',
-  'Belcourt', 'Durance', 'Kervalec', 'Roche-Noire', 'Vauclair', 'Montferrand-les-Pins', 'Arvel', 'Sablons',
-  'Grandpré', 'Lisseuil', 'Marlenne', 'Corbières-Hautes', 'Aubel', 'Talmont', 'Pontvieux', 'Escaut-Ville',
-  'Rivedale', 'Morvan', 'Clairfont', 'Ostrel', 'Ventadour', 'Belle-Rive', 'Sauvelade', 'Ternay',
-  'Aiguebelle', 'Fontenoy-sur-Lys', 'Quimerch', 'Val-d\'Ombre',
-];
-const PREFIX = ['FC', 'AS', 'Stade', 'Racing', 'Olympique', 'US', 'SC', 'Union', 'AC', 'Sporting', 'CS', 'Athletic'];
-const COLORS = [
-  ['#e11d48', '#ffffff'], ['#2563eb', '#ffffff'], ['#16a34a', '#ffffff'], ['#f59e0b', '#111827'],
-  ['#7c3aed', '#ffffff'], ['#0f172a', '#facc15'], ['#dc2626', '#111827'], ['#0891b2', '#ffffff'],
-  ['#ea580c', '#ffffff'], ['#1e3a8a', '#f87171'], ['#065f46', '#fde68a'], ['#be185d', '#ffffff'],
-  ['#4b5563', '#f97316'], ['#0ea5e9', '#0f172a'], ['#a16207', '#ffffff'], ['#991b1b', '#fef3c7'],
-  ['#111827', '#ffffff'], ['#ffffff', '#1d4ed8'], ['#ffffff', '#dc2626'], ['#facc15', '#1e3a8a'],
-];
-
-export function clubNames() {
-  return CITIES.map((c, i) => {
-    const p = PREFIX[(i * 7) % PREFIX.length];
-    const name = p === 'Athletic' ? `${c} Athletic` : `${p} ${c}`;
-    const short = c.replace(/[^A-Za-zÀ-ÿ]/g, '').slice(0, 3).toUpperCase();
-    return { name, city: c, short, colors: COLORS[i % COLORS.length] };
-  });
-}
+// Données de jeu : noms générés, postes, formations, tactiques.
+// Les clubs et championnats réels sont dans clubs.js. Les joueurs sont générés.
 
 // Pools de noms par région
 export const NAME_POOLS = {
@@ -77,8 +43,18 @@ export const NAME_POOLS = {
     fn: ['Luka', 'Ivan', 'Marko', 'Nikola', 'Dusan', 'Filip', 'Jakub', 'Tomas', 'Mateusz', 'Andriy', 'Petar', 'Stefan'],
     ln: ['Kovačić', 'Horvat', 'Petrović', 'Jovanović', 'Nowak', 'Kowalski', 'Novák', 'Dvořák', 'Shevchuk', 'Babić', 'Marić', 'Lewandowicz', 'Popović', 'Kral'],
   },
+  ITA: {
+    nat: ['ITA', 'ITA', 'ITA', 'SUI'],
+    fn: ['Lorenzo', 'Matteo', 'Alessandro', 'Federico', 'Davide', 'Riccardo', 'Nicolò', 'Simone', 'Gianluca', 'Andrea', 'Tommaso', 'Pietro', 'Marco', 'Giacomo', 'Samuele', 'Filippo'],
+    ln: ['Rossi', 'Ferrari', 'Esposito', 'Bianchi', 'Romano', 'Colombo', 'Ricci', 'Marino', 'Greco', 'Bruno', 'Gallo', 'Conti', 'De Luca', 'Mancini', 'Costa', 'Giordano', 'Rizzo', 'Lombardi', 'Moretti', 'Barbieri'],
+  },
+  GER: {
+    nat: ['GER', 'GER', 'GER', 'AUT', 'SUI'],
+    fn: ['Leon', 'Finn', 'Jonas', 'Luca', 'Maximilian', 'Paul', 'Niklas', 'Tim', 'Moritz', 'Julian', 'Florian', 'Kai', 'Jannik', 'Lennart', 'Malte', 'Benedikt'],
+    ln: ['Müller', 'Schmidt', 'Schneider', 'Fischer', 'Weber', 'Meyer', 'Wagner', 'Becker', 'Schulz', 'Hoffmann', 'Koch', 'Richter', 'Klein', 'Wolf', 'Neumann', 'Schwarz', 'Zimmermann', 'Krüger', 'Hartmann', 'Lange'],
+  },
 };
-export const REGION_WEIGHTS = [['FRA', 42], ['WAFR', 13], ['MAGH', 9], ['LUSO', 8], ['HISP', 8], ['NORD', 8], ['ANGLO', 5], ['EST', 7]];
+export const REGION_WEIGHTS = [['FRA', 18], ['ANGLO', 12], ['HISP', 12], ['ITA', 9], ['GER', 9], ['WAFR', 12], ['MAGH', 7], ['LUSO', 9], ['NORD', 7], ['EST', 5]];
 
 export const MANAGER_NAMES = ['P. Verdier', 'A. Castagne', 'J. Morel', 'R. Albertini', 'S. Kaboré', 'L. Ferrand', 'M. de Groot', 'H. Benzarti', 'T. Laporte', 'D. Ilić', 'C. Rouvière', 'E. Santana', 'F. Lindholm', 'G. Pasquet', 'N. Okafor', 'O. Reyes', 'B. Varenne', 'V. Mazur', 'K. Holt', 'Y. Ait-Ali'];
 
@@ -126,17 +102,17 @@ export const FORMATION_XY = {
 };
 
 export const STYLES = {
-  equilibre: { label: 'Équilibré', desc: 'Aucun excès, solide partout.' },
-  possession: { label: 'Possession', desc: 'Contrôle du milieu, moins de transitions.' },
-  contre: { label: 'Contre', desc: 'Bloc compact, punit les équipes qui montent.' },
-  direct: { label: 'Direct', desc: 'Verticalité, plus d\'occasions, moins de maîtrise.' },
+  equilibre: { label: 'Équilibré', desc: 'Pas de parti pris. Solide partout, brillant nulle part.' },
+  possession: { label: 'Possession', desc: 'On garde le ballon et on étouffe le milieu. Moins de transitions.' },
+  contre: { label: 'Contre', desc: 'Bloc compact, on attend l\'erreur et on file. Idéal contre ceux qui montent.' },
+  direct: { label: 'Direct', desc: 'Vers l\'avant, vite. Plus d\'occasions, moins de contrôle.' },
 };
 export const MENTALITY = { def: 'Prudente', bal: 'Équilibrée', att: 'Offensive' };
 export const PRESSING = { low: 'Bas', mid: 'Médian', high: 'Haut' };
 export const LINE = { low: 'Basse', mid: 'Médiane', high: 'Haute' };
 
 export const ROLES = {
-  star: { label: 'Joueur vedette', rank: 0, f: 1.22 },
+  star: { label: 'Vedette', rank: 0, f: 1.22 },
   titulaire: { label: 'Titulaire', rank: 1, f: 1.05 },
   rotation: { label: 'Rotation', rank: 2, f: 0.92 },
   remplacant: { label: 'Remplaçant', rank: 3, f: 0.8 },
@@ -144,12 +120,12 @@ export const ROLES = {
 };
 
 export const PERSONALITIES = {
-  pro: { label: 'Professionnel', desc: 'Progresse plus vite, rarement mécontent.' },
-  ambitieux: { label: 'Ambitieux', desc: 'Veut jouer plus haut, sensible aux grands clubs.' },
-  loyal: { label: 'Loyal', desc: 'Attaché au club, accepte des efforts salariaux.' },
-  mercenaire: { label: 'Mercenaire', desc: 'Le salaire avant tout.' },
-  volcan: { label: 'Tempérament', desc: 'Humeur instable, plus de cartons.' },
-  leader: { label: 'Leader', desc: 'Stabilise le moral du vestiaire.' },
+  pro: { label: 'Bosseur', desc: 'Progresse vite, râle rarement.' },
+  ambitieux: { label: 'Ambitieux', desc: 'Regarde plus haut. Les gros clubs le font rêver.' },
+  loyal: { label: 'Fidèle', desc: 'Attaché au maillot, fait des efforts sur le salaire.' },
+  mercenaire: { label: 'Mercenaire', desc: 'Le salaire d\'abord.' },
+  volcan: { label: 'Sanguin', desc: 'Humeur en dents de scie, cartons faciles.' },
+  leader: { label: 'Leader', desc: 'Tient le vestiaire quand ça tangue.' },
   equilibre: { label: 'Équilibré', desc: 'Rien à signaler.' },
 };
 export const PERS_WEIGHTS = [['equilibre', 34], ['pro', 16], ['ambitieux', 14], ['loyal', 10], ['mercenaire', 10], ['volcan', 8], ['leader', 8]];
@@ -161,15 +137,12 @@ export const AGENTS = {
 };
 
 export const TRAINING = {
-  collectif: { label: 'Collectif', desc: 'Automatismes et cohésion, assimilation tactique.' },
-  physique: { label: 'Physique', desc: 'Vitesse, endurance, moins de blessures.' },
-  technique: { label: 'Technique', desc: 'Technique, passe et finition.' },
-  jeunes: { label: 'Jeunes', desc: 'Priorité aux moins de 21 ans.' },
-  repos: { label: 'Récupération', desc: 'Fraîcheur et moral, aucune progression.' },
+  collectif: { label: 'Collectif', desc: 'Automatismes et cohésion : le système rentre plus vite.' },
+  physique: { label: 'Physique', desc: 'Vitesse et endurance, moins de blessures.' },
+  technique: { label: 'Technique', desc: 'Toucher, passe et finition.' },
+  jeunes: { label: 'Jeunes', desc: 'Les moins de 21 ans passent en priorité.' },
+  repos: { label: 'Récup', desc: 'Fraîcheur et moral. Personne ne progresse.' },
 };
 export const INTENSITY = { low: 'Légère', mid: 'Normale', high: 'Intense' };
 
-export const ROUNDS = (TEAMS_PER_DIV - 1) * 2; // 22 journées
-export const SUMMER_OPEN_UNTIL = 2; // fenêtre d'été jusqu'à la J2 incluse
-export const WINTER = [10, 12]; // fenêtre d'hiver après la J10, jusqu'à la J12
 export const SEASON_WEEKS = 52;

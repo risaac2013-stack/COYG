@@ -1,3 +1,4 @@
+import { COUNTRY_REGIONS } from './clubs.js';
 import { NAME_POOLS, REGION_WEIGHTS, WEIGHTS, NEAR, POS_LINE, ATTRS, PERS_WEIGHTS, AGENTS, ROLES } from './data.js';
 import { rnd, rint, pick, clamp, gauss, weighted, uid, chance } from './util.js';
 
@@ -23,7 +24,7 @@ export const ovr = (p) => Math.round(rawAt(p, p.pos));
 // Valeur marchande
 export function value(p, season) {
   const o = rawAt(p, p.pos);
-  let v = 100000 * Math.exp((o - 45) / 6.4);
+  let v = 100000 * Math.exp((o - 45) / 5.6);
   const gap = Math.max(0, p.pot - o);
   if (p.age <= 21) v *= 1 + gap * 0.055;
   else if (p.age <= 24) v *= 1 + gap * 0.03;
@@ -44,11 +45,12 @@ export function value(p, season) {
 // Salaire hebdomadaire "de marché"
 export function marketWage(p) {
   const o = rawAt(p, p.pos);
-  let w = 420 * Math.exp((o - 45) / 9);
+  let w = wageAt(o);
   if (p.age <= 20) w *= 0.7;
   if (p.age >= 32) w *= 0.85;
-  return Math.round(w / 50) * 50 + 250;
+  return Math.round(w / 50) * 50 + 300;
 }
+export const wageAt = (o) => 650 * Math.exp((o - 45) / 6.2);
 
 export function potentialRange(p, own) {
   const err = own ? 3 : 7;
@@ -72,9 +74,9 @@ export function genAge() {
 }
 
 // Génère un joueur pour un poste et un niveau cible
-export function genPlayer({ pos, target, age, pot, club = null, youth = false }) {
+export function genPlayer({ pos, target, age, pot, club = null, youth = false, country = null }) {
   age = age ?? genAge();
-  const region = weighted(REGION_WEIGHTS);
+  const region = weighted(COUNTRY_REGIONS[country] || REGION_WEIGHTS);
   const nm = genName(region);
   const w = WEIGHTS[pos];
   const a = {};
@@ -146,8 +148,8 @@ const FOCUS_ATTRS = {
   repos: [],
 };
 
-// gain total d'une saison ~ 22 semaines ; retourne le delta d'ovr appliqué
-export function progressWeek(p, { focus, intensity, facility, playShare, youthBoost = 1 }) {
+// Calibré sur 22 semaines ; `scale` ramène à la longueur réelle de la saison
+export function progressWeek(p, { focus, intensity, facility, playShare, youthBoost = 1, scale = 1 }) {
   const before = rawAt(p, p.pos);
   const ar = ageRate(p.age);
   const gap = p.pot - before;
@@ -165,6 +167,7 @@ export function progressWeek(p, { focus, intensity, facility, playShare, youthBo
     d = 0.13 * ar * (p.pers === 'pro' ? 0.8 : 1) + gauss(0, 0.04);
     if (focus === 'physique') d *= 0.8;
   }
+  d *= scale;
   const keys = Object.keys(WEIGHTS[p.pos]);
   const fa = FOCUS_ATTRS[focus] || [];
   for (const k of keys) {

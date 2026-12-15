@@ -9,23 +9,23 @@ import { MatchTab } from './ui/Match.jsx';
 import { Transfers, NegotiationSheet } from './ui/Transfers.jsx';
 import { Club } from './ui/Club.jsx';
 import { EndSeason, Sacked } from './ui/EndSeason.jsx';
-import { userClub, yearLabel, isWindow } from './game.js';
+import { userClub, yearLabel, isWindow, leagueOf } from './game.js';
 import { money } from './util.js';
-import { DIVISIONS, ROUNDS } from './data.js';
+import { compact, hydrate } from './save.js';
 
-const KEY = 'vestiaire-carriere-v1';
+const KEY = 'vestiaire-carriere-v3';
 function load() {
   try {
     const s = localStorage.getItem(KEY);
     if (!s) return null;
     const g = JSON.parse(s);
-    return g && g.v >= 2 && g.user ? g : null;
+    return g && g.v >= 3 && g.user ? hydrate(g) : null;
   } catch { return null; }
 }
 
 const TABS = [
   ['home', 'Accueil', 'home'], ['squad', 'Effectif', 'squad'], ['tactic', 'Tactique', 'tactic'],
-  ['match', 'Match', 'match'], ['transfer', 'Transferts', 'transfer'], ['club', 'Club', 'club'],
+  ['match', 'Match', 'match'], ['transfer', 'Mercato', 'transfer'], ['club', 'Club', 'club'],
 ];
 
 function App({ initial }) {
@@ -52,7 +52,7 @@ function App({ initial }) {
     if (!g) return;
     setSaved(false);
     const t = setTimeout(() => {
-      try { localStorage.setItem(KEY, JSON.stringify(g)); setSaved(true); } catch { /* stockage indisponible */ }
+      try { localStorage.setItem(KEY, JSON.stringify(compact(g))); setSaved(true); } catch { /* stockage plein ou indisponible */ }
     }, 350);
     return () => clearTimeout(t);
   }, [g]);
@@ -72,36 +72,35 @@ function App({ initial }) {
   const uc = userClub(g);
   const unread = g.inbox.filter((m) => !m.read).length;
   const openOffers = g.offers.filter((o) => o.status === 'open').length;
-  const phaseTxt = g.phase === 'pre' ? 'Pré-saison' : g.phase === 'season' ? `J${g.md + 1}/${ROUNDS}` : g.phase === 'end' ? 'Fin de saison' : 'Sans club';
+  const phaseTxt = g.phase === 'pre' ? 'Pré-saison' : g.phase === 'season' ? `J${g.md + 1}/${g.weeks}` : g.phase === 'end' ? 'Fin de saison' : 'Sans club';
   const Screen = { home: Home, squad: Squad, tactic: Tactics, match: MatchTab, transfer: Transfers, club: Club }[tab];
 
   return (
     <Ctx.Provider value={ctx}>
-      <div className="app mx-auto max-w-[480px] min-h-full flex flex-col bg-night">
-        <header className="sticky top-0 z-30 bg-night/95 backdrop-blur border-b border-line px-4 pt-[max(10px,env(safe-area-inset-top))] pb-2.5 flex items-center gap-3">
-          <Crest club={uc} size={34} />
+      <div className="app mx-auto max-w-[480px] min-h-full flex flex-col bg-navy">
+        <header className="sticky top-0 z-30 bg-navy/95 backdrop-blur px-4 pt-[max(10px,env(safe-area-inset-top))] pb-3 flex items-center gap-3 border-b border-line">
+          <Crest club={uc} size={38} />
           <div className="min-w-0 flex-1">
-            <div className="font-display text-[19px] font-bold leading-tight truncate">{uc.name}</div>
-            <div className="text-[13px] text-muted truncate">{DIVISIONS[uc.div].name} · {yearLabel(g)} · {phaseTxt}{isWindow(g) ? ' · Mercato ouvert' : ''}</div>
+            <div className="font-display text-[21px] leading-none truncate">{uc.name}</div>
+            <div className="text-[12px] text-muted truncate mt-1 font-semibold">{leagueOf(g, uc.id).name} · {yearLabel(g)} · {phaseTxt}{isWindow(g) ? ' · mercato ouvert' : ''}</div>
           </div>
           <div className="text-right">
-            <div className={`font-display text-[17px] font-bold tabular-nums ${uc.balance < 0 ? 'text-red' : 'text-ink'}`}>{money(uc.balance)}</div>
-            <div className="text-[12px] text-muted flex items-center justify-end gap-1"><span className={`inline-block w-1.5 h-1.5 rounded-full ${saved ? 'bg-pitch' : 'bg-amber'}`} />{saved ? 'Sauvegardé' : 'Sauvegarde…'}</div>
+            <div className={`font-display text-[20px] leading-none tabular-nums ${uc.balance < 0 ? 'bg-red px-2 py-0.5 rounded-full' : 'text-cream'}`}>{money(uc.balance)}</div>
+            <div className="text-[11px] text-muted flex items-center justify-end gap-1 mt-1 font-semibold"><span className={`inline-block w-1.5 h-1.5 rounded-full ${saved ? 'bg-yellow' : 'bg-cream/40'}`} />{saved ? 'Sauvegardé' : 'Sauvegarde'}</div>
           </div>
         </header>
         <main className="flex-1 px-4 pb-28 pt-3">
           <Screen key={tab} />
         </main>
         <nav className="fixed bottom-0 inset-x-0 z-30">
-          <div className="mx-auto max-w-[480px] bg-[#0d131b]/95 backdrop-blur border-t border-line grid grid-cols-6 pb-[max(6px,env(safe-area-inset-bottom))]">
+          <div className="mx-auto max-w-[480px] bg-deep/95 backdrop-blur grid grid-cols-6 pb-[max(6px,env(safe-area-inset-bottom))] rounded-t-[22px]">
             {TABS.map(([k, label, icon]) => {
               const badge = k === 'home' ? unread : k === 'transfer' ? openOffers : k === 'match' && live ? '•' : 0;
               return (
-                <button key={k} onClick={() => setTab(k)} className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[58px] text-[11px] font-semibold ${tab === k ? 'text-pitch' : 'text-muted'}`} aria-current={tab === k ? 'page' : undefined}>
+                <button key={k} onClick={() => setTab(k)} className={`relative flex flex-col items-center justify-center gap-1 min-h-[60px] text-[11px] font-bold ${tab === k ? 'text-yellow' : 'text-muted'}`} aria-current={tab === k ? 'page' : undefined}>
                   <Icon name={icon} size={22} />
                   {label}
-                  {badge ? <span className="absolute top-1.5 right-[22%] min-w-[17px] h-[17px] px-1 rounded-full bg-red text-white text-[10px] grid place-items-center">{badge}</span> : null}
-                  {tab === k && <span className="absolute top-0 inset-x-5 h-[3px] rounded-b bg-pitch" />}
+                  {badge ? <span className="absolute top-1.5 right-[20%] min-w-[17px] h-[17px] px-1 rounded-full bg-red text-cream text-[10px] font-extrabold grid place-items-center">{badge}</span> : null}
                 </button>
               );
             })}
@@ -120,7 +119,7 @@ function App({ initial }) {
 
 function boot() {
   const root = createRoot(document.getElementById('root'));
-  const start = (hot) => root.render(<App initial={hot && hot.v >= 2 && hot.user ? hot : load()} />);
+  const start = (hot) => root.render(<App initial={hot && hot.v >= 3 && hot.user ? hydrate(hot) : load()} />);
   if (window.claude?.hot?.ready) window.claude.hot.ready(start);
   else start(window.claude?.hot?.data ?? null);
 }
