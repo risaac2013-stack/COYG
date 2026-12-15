@@ -1,0 +1,19 @@
+{
+  "name": "vestiaire-manager",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Prototype mobile de jeu de gestion de club de football (React + Tailwind, single-file build)",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/sim.mjs"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2",
+    "tailwindcss": "3.4.17"
+  },
+  "type": "module"
+}

@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+:root[data-theme=light], :root[data-theme=dark] { color-scheme: dark; }
+html, body, #root { height: 100%; }
+body { margin: 0; background: #0a0e13; color: #e8eef5; font-family: Barlow, system-ui, sans-serif; font-size: 16px; -webkit-tap-highlight-color: transparent; overflow-x: clip; }
+* { box-sizing: border-box; min-width: 0; }
+button { touch-action: manipulation; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #4aa8ff; outline-offset: 2px; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+.pitch-stripes { background: repeating-linear-gradient(90deg, #fff 0 24px, transparent 24px 48px); }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes sheetIn { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes popIn { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes toastIn { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+@keyframes scorePop { 0% { transform: scale(1.25); color: #3be38b; } 100% { transform: none; } }
+.fade-in { animation: fadeIn .25s ease-out; }
+.sheet-in { animation: sheetIn .28s cubic-bezier(.2,.8,.2,1); }
+.pop-in { animation: popIn .22s ease-out; }
+.toast-in { animation: toastIn .25s ease-out; }
+.score-pop { animation: scorePop .6s ease-out; }
+@media (prefers-reduced-motion: reduce) { .fade-in, .sheet-in, .pop-in, .toast-in, .score-pop { animation: none; } * { transition: none !important; } }
