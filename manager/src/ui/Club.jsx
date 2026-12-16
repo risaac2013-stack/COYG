@@ -231,7 +231,7 @@ function Settings() {
       <Card>
         <div className="font-display text-[16px] leading-none">Tout recommencer</div>
         <p className="text-[13px] text-muted mt-2 font-semibold">La partie en cours disparaît. Pour de bon.</p>
-        <Btn small kind="danger" className="mt-3 w-full" onClick={() => confirm('Vraiment ?', 'Votre carrière sera effacée. Pas de retour en arrière.', () => { try { localStorage.removeItem('vestiaire-carriere-v4'); } catch {} replace(null); }, { danger: true, ok: 'Effacer' })}>Effacer et recommencer</Btn>
+        <Btn small kind="danger" className="mt-3 w-full" onClick={() => confirm('Vraiment ?', 'Votre carrière sera effacée. Pas de retour en arrière.', () => { try { localStorage.removeItem('vestiaire-carriere-v5'); } catch {} replace(null); }, { danger: true, ok: 'Effacer' })}>Effacer et recommencer</Btn>
       </Card>
     </div>
   );

@@ -41,6 +41,11 @@ export function dateOf(g, day = g.day) {
   d.setUTCDate(d.getUTCDate() + day);
   return d;
 }
+// Jour de la saison correspondant à une date (mois 0-11) ; next = année civile suivante
+export function dayOfDate(g, month, date, next = false) {
+  const y = START_YEAR + g.season - 1 + (next ? 1 : 0);
+  return Math.round((Date.UTC(y, month, date) - seasonStart(g).getTime()) / 864e5);
+}
 export const fmtDate = (g, day, opts = { weekday: 'short', day: 'numeric', month: 'short' }) =>
   dateOf(g, day).toLocaleDateString('fr-FR', { ...opts, timeZone: 'UTC' }).replace(/\./g, '');
 

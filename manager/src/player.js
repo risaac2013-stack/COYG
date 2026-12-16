@@ -2,8 +2,8 @@ import { COUNTRY_REGIONS } from './clubs.js';
 import { NAME_POOLS, REGION_WEIGHTS, WEIGHTS, NEAR, POS_LINE, ATTRS, PERS_WEIGHTS, AGENTS, ROLES } from './data.js';
 import { rnd, rint, pick, clamp, gauss, weighted, uid, chance } from './util.js';
 
-export const fullName = (p) => `${p.fn[0]}. ${p.ln}`;
-export const longName = (p) => `${p.fn} ${p.ln}`;
+export const fullName = (p) => (p.fn ? `${p.fn[0]}. ${p.ln}` : p.ln);
+export const longName = (p) => (p.fn ? `${p.fn} ${p.ln}` : p.ln);
 
 export function rawAt(p, pos) {
   const w = WEIGHTS[pos];
@@ -22,21 +22,23 @@ export const ovrAt = (p, pos) => rawAt(p, pos) * familiarity(p, pos);
 export const ovr = (p) => Math.round(rawAt(p, p.pos));
 
 // Valeur marchande
+export function ageValueMult(age, gap) {
+  if (age <= 21) return 1 + gap * 0.055;
+  if (age <= 24) return 1 + gap * 0.03;
+  if (age <= 27) return 1;
+  if (age <= 29) return 0.82;
+  if (age <= 31) return 0.58;
+  if (age <= 33) return 0.34;
+  return 0.18;
+}
+export const contractMult = (yrs) => (yrs == null ? 1 : yrs <= 1 ? 0.8 : yrs === 2 ? 0.93 : 1);
+export const POS_VALUE = { GB: 0.6, DC: 0.95, DD: 0.9, DG: 0.9 };
 export function value(p, season) {
   const o = rawAt(p, p.pos);
   let v = 100000 * Math.exp((o - 45) / 5.6);
-  const gap = Math.max(0, p.pot - o);
-  if (p.age <= 21) v *= 1 + gap * 0.055;
-  else if (p.age <= 24) v *= 1 + gap * 0.03;
-  else if (p.age <= 27) v *= 1;
-  else if (p.age <= 29) v *= 0.82;
-  else if (p.age <= 31) v *= 0.58;
-  else if (p.age <= 33) v *= 0.34;
-  else v *= 0.18;
-  if (season != null && p.until != null) {
-    const yrs = p.until - season + 1;
-    if (yrs <= 1) v *= 0.62; else if (yrs === 2) v *= 0.86;
-  }
+  v *= ageValueMult(p.age, Math.max(0, p.pot - o));
+  v *= POS_VALUE[p.pos] || 1;
+  if (season != null && p.until != null) v *= contractMult(p.until - season + 1);
   if (p.inj > 6) v *= 0.85;
   const r = v >= 1e6 ? 1e5 : v >= 1e5 ? 1e4 : 1e3;
   return Math.max(10000, Math.round(v / r) * r);
@@ -95,7 +97,7 @@ export function genPlayer({ pos, target, age, pot, club = null, youth = false, c
   for (const k of ATTRS) a[k] = Math.round(clamp(a[k], 5, 97) * 10) / 10;
   const o = rawAt(p, pos);
   if (pot == null) {
-    const extra = age <= 18 ? rnd(4, 30) : age <= 21 ? rnd(2, 20) : age <= 24 ? rnd(0, 10) : age <= 27 ? rnd(0, 4) : 0;
+    const extra = age <= 18 ? rnd(4, 22) : age <= 21 ? rnd(2, 15) : age <= 24 ? rnd(0, 8) : age <= 27 ? rnd(0, 3) : 0;
     pot = o + extra;
   }
   pot = Math.round(clamp(Math.max(pot, o), 30, 95));
@@ -145,6 +147,10 @@ const FOCUS_ATTRS = {
   physique: ['phy', 'vit'],
   technique: ['tec', 'pas', 'tir'],
   jeunes: ['tec', 'pas', 'tir', 'def', 'phy', 'vit'],
+  attaque: ['tir', 'tec', 'vit'],
+  defense: ['def', 'phy'],
+  cpa: ['tec', 'pas', 'tir'],
+  tactique: ['pas', 'def', 'tec'],
   repos: [],
 };
 

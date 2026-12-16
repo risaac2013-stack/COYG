@@ -73,7 +73,7 @@ export function PlayerTable({ list, cols, own = true, hide = [], onRow, initialS
   const [sort, setSort] = useState(initialSort);
   const [dir, setDir] = useState(1);
   const key = (p) => (sort === 'name' ? p.ln : COLS[sort].sort(p, own, g));
-  const rows = [...list].sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * dir; }).slice(0, limit || 999);
+  const rows = (sort === 'given' ? [...list] : [...list].sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * dir; })).slice(0, limit || 999);
   const clickSort = (k) => { if (k === sort) setDir(-dir); else { setSort(k); setDir(1); } };
   const th = (k, label, cls) => (
     <th key={k} className={`th font-extrabold h-7 px-1 ${cls} ${hide.includes(k) ? 'portrait:hidden' : ''}`}>

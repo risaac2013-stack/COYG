@@ -5,7 +5,7 @@ import { genPlayer, ovr, rawAt, value, marketWage, progressWeek, breakthrough, p
 import { genSquad, genYouth, roundRobin, START_YEAR, ovrForRep, teamLevel, refBill, facLevel } from './gen.js';
 import { makeSide, autoPick, runQuick, runLite } from './engine.js';
 import { rnd, rint, pick, chance, clamp, uid, money, avg, gauss, weighted, shuffle } from './util.js';
-import { PRE, MID, SAT, dow, weekOf, buildComps, todayMatch, userMatchOn, playCompsToday, uclQualifiers, userCupRuns, rescaleSchedule, fmtDate } from './comps.js';
+import { PRE, MID, SAT, dow, weekOf, dayOfDate, buildComps, todayMatch, userMatchOn, playCompsToday, uclQualifiers, userCupRuns, rescaleSchedule, fmtDate } from './comps.js';
 import { resolveTalks } from './market.js';
 
 // ---------- Sélecteurs ----------
@@ -32,19 +32,25 @@ export const leagueOf = (g, cid) => LEAGUES[g.clubs[cid].lg];
 export const isSim = (c) => LEAGUES[c.lg].sim;
 export const simClubs = (g) => Object.values(g.clubs).filter(isSim);
 export const roundsOf = (g, lg) => (g.leagues[lg].clubs.length - 1) * 2;
-// Fenêtres de mercato, en semaines de la saison de l'utilisateur
+// Fenêtres de mercato, en jours : l'été jusqu'au 1er septembre, l'hiver du 1er janvier au 2 février
 export function windows(g) {
-  const W = g.weeks || 38;
-  const w0 = Math.round(W * 0.5);
-  return { summer: Math.max(2, Math.round(W * 0.08)), winter: [w0, w0 + 3] };
+  return { summer: dayOfDate(g, 8, 1), winter: [dayOfDate(g, 0, 1, true), dayOfDate(g, 1, 2, true)] };
 }
 export function isWindow(g) {
   if (g.phase === 'pre') return true;
   if (g.phase !== 'season') return false;
-  const w = windows(g);
-  return g.md < w.summer || (g.md >= w.winter[0] && g.md < w.winter[1]);
+  const w = windows(g), d = g.day || 0;
+  return d <= w.summer || (d >= w.winter[0] && d <= w.winter[1]);
 }
-export const windowName = (g) => (g.phase === 'pre' || g.md < windows(g).summer ? 'été' : 'hiver');
+export const windowName = (g) => (g.phase === 'pre' || (g.day || 0) <= windows(g).summer ? 'été' : 'hiver');
+// Libellé court : "jusqu'au 1er sept." / "rouvre le 1er janv."
+export function windowLabel(g) {
+  const w = windows(g), d = g.day || 0;
+  const f = (x) => fmtDate(g, x, { day: 'numeric', month: 'short' }).replace(/^1 /, '1er ');
+  if (isWindow(g)) return `jusqu'au ${f(windowName(g) === 'été' ? w.summer : w.winter[1])}`;
+  if (g.phase === 'season' && d < w.winter[0]) return `rouvre le ${f(w.winter[0])}`;
+  return 'rouvre cet été';
+}
 
 export function wageBill(g, cid) {
   let s = 0;
@@ -61,9 +67,30 @@ export function defaultTactic() {
   return { formation: '4-3-3', style: 'equilibre', ment: 'bal', press: 'mid', line: 'mid', xi: [], bench: [], roles: {}, fam: 80, coh: 65 };
 }
 
+// Alchimie par schéma : chaque système a ses automatismes
+export function famOf(t, f) {
+  if (f === t.formation && t.fam != null) return t.fam;
+  const by = t.famBy || { [t.formation]: t.fam ?? 70 };
+  if (by[f] != null) return by[f];
+  const backs = (x) => x.split('-')[0];
+  const known = Object.entries(by).filter(([k]) => backs(k) === backs(f)).map(([, v]) => v);
+  return known.length ? Math.round(Math.max(...known) * 0.55) : 30;
+}
+export function setFam(t, f, v) {
+  if (!t.famBy) t.famBy = { [t.formation]: t.fam ?? 70 };
+  t.famBy[f] = clamp(v, 0, 100);
+  if (f === t.formation) t.fam = t.famBy[f];
+}
+export function switchFormation(t, f) {
+  if (!t.famBy) t.famBy = {};
+  t.famBy[t.formation] = t.fam;
+  const v = famOf(t, f);
+  t.formation = f; t.famBy[f] = v; t.fam = v;
+}
+
 export function startCareer(world, { userClubId, managerName, custom }) {
   const g = world;
-  g.v = 4;
+  g.v = 5;
   g.user = userClubId;
   const uc = g.clubs[userClubId];
   if (custom) {
@@ -86,8 +113,8 @@ export function startCareer(world, { userClubId, managerName, custom }) {
   }
   // l'utilisateur a un effectif de 25 + académie
   dirty(g);
-  const extra = genSquad(uc, g.season, 25).slice(22);
-  for (const p of extra) g.players[p.id] = p;
+  const have = squadOf(g, uc.id).length;
+  if (have < 23) for (const p of genSquad(uc, g.season, 25).slice(22)) g.players[p.id] = p;
   for (const p of genYouth(uc, g.season, 5, uc.fac.youth)) g.players[p.id] = p;
   dirty(g);
   g.manager = { name: managerName || 'Vous', rep: 40 + uc.rep * 0.2, seasons: 0, trophies: [], clubs: [uc.name], sacked: 0 };
@@ -220,7 +247,7 @@ export function launchSeason(g) {
   for (let i = 0; i < 2; i++) aiTransferRound(g, 0.45);
   g.phase = 'season';
   if ((g.day || 0) < PRE) g.day = PRE;
-  push(g, 'info', 'Coup d\'envoi de la saison', `On démarre contre ${opponentName(g)}. Le mercato reste ouvert jusqu'à la J${windows(g).summer}.`);
+  push(g, 'info', 'Coup d\'envoi de la saison', `On démarre contre ${opponentName(g)}. Le mercato reste ouvert ${windowLabel(g)}.`);
 }
 
 export function nextFixture(g) {
@@ -332,6 +359,7 @@ export function userSide(g, home) {
   const t = g.tactic;
   const side = makeSide({ club: c, players, formation: t.formation, xi: t.xi, bench: t.bench, tactic: { style: t.style, ment: t.ment, press: t.press, line: t.line }, fam: t.fam, coh: t.coh, home, roles: t.roles });
   side.user = true;
+  side.prep = { ...(g.prep || {}) };
   side.baseMent = t.ment;
   return side;
 }
@@ -454,6 +482,9 @@ function weekly(g) {
   const matchesPlayed = g.md + 1;
   const scale = 22 / (g.weeks || 22);
   const squad = squadOf(g, g.user);
+  // thème de progression : la séance la plus répétée cette semaine, sinon le thème
+  const tally = Object.entries(tr.tally || {}).filter(([k]) => k !== 'auto' && k !== 'repos').sort((a, b) => b[1] - a[1]);
+  const weekFocus = tally.length && tally[0][1] >= 2 ? tally[0][0] : tr.focus;
   // récupération & progression
   for (const p of Object.values(g.players)) {
     if (p.inj > 0) { p.inj--; if (p.inj === 0) { p.injName = ''; if (p.at === g.user && !p.youth) push(g, 'squad', `${fullName(p)} est rétabli`, `${longName(p)} est de nouveau disponible.`); } }
@@ -475,7 +506,7 @@ function weekly(g) {
     }
     if (p.at !== g.user) continue;
     const share = (p.starts || 0) / Math.max(1, Math.min(matchesPlayed, p.seen || matchesPlayed));
-    progressWeek(p, { focus: tr.focus, intensity: tr.intensity, facility: uc.fac.train, playShare: share, scale });
+    progressWeek(p, { focus: weekFocus, intensity: tr.intensity, facility: uc.fac.train, playShare: share, scale });
     // explosion d'un jeune
     if (p.age <= 21 && p.pot - rawAt(p, p.pos) > 7 && share > 0.3 && chance(0.012 * scale)) {
       const before = ovr(p);
@@ -486,7 +517,10 @@ function weekly(g) {
   }
   // cohésion & assimilation tactique
   const t = g.tactic;
-  t.fam = clamp(t.fam + (tr.focus === 'collectif' ? 3.5 : 1) * (tr.intensity === 'high' ? 1.2 : 1), 0, 100);
+  setFam(t, t.formation, t.fam + (tr.focus === 'collectif' ? 3.5 : 1) * (tr.intensity === 'high' ? 1.2 : 1));
+  // les schémas qu'on ne travaille plus s'oublient doucement
+  for (const f in t.famBy) if (f !== t.formation && f !== tr.drill) t.famBy[f] = Math.max(30, t.famBy[f] - 0.6);
+  tr.tally = {};
   const prevXi = g.prevXi || [];
   const stable = t.xi.filter((id) => prevXi.includes(id)).length;
   t.coh = clamp(t.coh + (stable >= 8 ? 1.6 : stable >= 6 ? 0.8 : -0.5) + (tr.focus === 'collectif' ? 0.8 : 0), 0, 100);
@@ -499,10 +533,7 @@ function weekly(g) {
   }
   aiEmergency(g);
   expireOffers(g);
-  const win = windows(g);
-  if (g.md + 1 === win.summer || g.md + 1 === win.winter[1]) enforceCap(g);
   randomEvents(g);
-  if (g.md === win.winter[0] - 1) push(g, 'info', 'Le mercato d\'hiver ouvre', `Ouverture après cette journée, fermeture après la J${win.winter[1]}.`);
   if (g.md === Math.round(g.weeks * 0.55)) {
     const exp = squad.filter((p) => p.until <= g.season && !p.loan);
     if (exp.length) push(g, 'contract', `${exp.length} contrat${exp.length > 1 ? 's' : ''} en fin de course`, `${exp.map(fullName).join(', ')}. Sans prolongation, ${exp.length > 1 ? 'ils partiront' : 'il partira'} libre${exp.length > 1 ? 's' : ''} cet été.`);
@@ -831,7 +862,7 @@ export function sessionOf(g, day) {
   if (on(day - 1)) return 'recup';
   if (on(day + 1)) return 'veille';
   const plan = g.training.plan || {};
-  if (plan[dow(day)] === 'repos' || g.training.focus === 'repos') return 'repos';
+  if (plan[dow(day)] === 'repos' || (g.training.focus === 'repos' && !plan[dow(day)])) return 'repos';
   return 'train';
 }
 export const SESSION = {
@@ -845,19 +876,34 @@ export const SESSION = {
 function daily(g) {
   const tr = g.training;
   const sess = sessionOf(g, g.day);
-  const mult = sess === 'train' ? (tr.intensity === 'high' ? 0.55 : tr.intensity === 'low' ? 1.25 : 0.9) : SESSION[sess].rec;
+  const drillToday = sess === 'train' ? ((tr.plan || {})[dow(g.day)] || 'auto') : null;
+  const mult = (sess === 'train' ? (tr.intensity === 'high' ? 0.55 : tr.intensity === 'low' ? 1.25 : 0.9) : SESSION[sess].rec) * (drillToday === 'physique' ? 0.8 : 1);
   for (const p of Object.values(g.players)) {
     const base = (16 + p.a.phy / 10) / 7;
     const mine = p.at === g.user && !p.youth;
     p.fit = clamp(p.fit + base * (mine ? mult : 1.05), 0, 100);
-    if (mine && sess === 'train' && p.inj <= 0 && chance((tr.intensity === 'high' ? 0.0014 : tr.intensity === 'low' ? 0.0004 : 0.0008) * (tr.focus === 'physique' ? 0.7 : 1))) {
+    if (mine && sess === 'train' && p.inj <= 0 && chance((tr.intensity === 'high' ? 0.0014 : tr.intensity === 'low' ? 0.0004 : 0.0008) * (tr.focus === 'physique' || drillToday === 'physique' ? 0.7 : 1))) {
       p.inj = rint(1, 3); p.injName = injuryName(p.inj);
       push(g, 'squad', `Blessé à l'entraînement : ${fullName(p)}`, `${longName(p)} (${p.injName.toLowerCase()}), ${p.inj} semaine${p.inj > 1 ? 's' : ''} sans lui.`, { bad: true });
     }
   }
+  if (sessionOf(g, g.day - 1) === 'match') g.prep = { att: 0, def: 0, cpa: 0 };
   if (sess === 'train') {
     const t = g.tactic;
-    t.fam = clamp(t.fam + (tr.focus === 'collectif' ? 0.6 : 0.15), 0, 100);
+    const drill = (tr.plan || {})[dow(g.day)] || 'auto';
+    const k = tr.intensity === 'high' ? 1.25 : tr.intensity === 'low' ? 0.75 : 1;
+    tr.tally = tr.tally || {}; tr.tally[drill] = (tr.tally[drill] || 0) + 1;
+    const prep = g.prep || (g.prep = { att: 0, def: 0, cpa: 0 });
+    if (drill === 'tactique') {
+      const f = tr.drill && FORMATIONS[tr.drill] ? tr.drill : t.formation;
+      setFam(t, f, famOf(t, f) + 3.5 * k);
+      if (f !== t.formation) setFam(t, t.formation, t.fam + 0.2);
+    } else {
+      setFam(t, t.formation, t.fam + (drill === 'auto' && tr.focus === 'collectif' ? 0.6 : 0.15));
+      if (drill === 'attaque') prep.att = Math.min(3, prep.att + 1);
+      if (drill === 'defense') prep.def = Math.min(3, prep.def + 1);
+      if (drill === 'cpa') prep.cpa = Math.min(3, prep.cpa + 1);
+    }
   }
   // réponses en attente : négociations, contre-offres
   resolveTalks(g);
@@ -865,6 +911,13 @@ function daily(g) {
     const r = counterReply(g, o, o.pending.counter);
     const pl = g.players[o.pid];
     push(g, 'offer', `${g.clubs[o.from].name} répond`, r.msg || 'Pas de réponse.', { offerId: o.status === 'open' ? o.id : undefined, stop: true, good: r.ok, pid: pl?.id });
+  }
+  // fenêtres de mercato
+  const win = windows(g);
+  if (g.phase === 'season') {
+    if (g.day === win.summer + 1 || g.day === win.winter[1] + 1) { enforceCap(g); push(g, 'info', 'Le mercato ferme', g.day > win.winter[0] ? 'Plus aucun transfert avant l\'été.' : `Prochaine ouverture le ${fmtDate(g, win.winter[0], { day: 'numeric', month: 'long' })}.`); }
+    if (g.day === win.winter[0]) push(g, 'info', 'Le mercato d\'hiver ouvre', `Ouvert jusqu'au ${fmtDate(g, win.winter[1], { day: 'numeric', month: 'long' })}.`);
+    if (g.day === win.summer - 2 || g.day === win.winter[1] - 2) push(g, 'info', 'Mercato : plus que trois jours', 'Les dossiers en cours doivent être bouclés avant la fermeture.');
   }
   // le mercato vit aussi pendant la préparation
   if (g.phase === 'pre' && dow(g.day) === 3) { aiTransferRound(g, 0.15); aiBidsForUser(g); }
@@ -1178,7 +1231,7 @@ export function nextSeason(g) {
       p.at = p.club; p.loan = null;
     }
     if (p.club !== g.user && p.club) {
-      const share = clamp(p.st.mins / (34 * 90), 0, 1);
+      const share = LEAGUES[g.clubs[p.club]?.lg]?.foreign ? rnd(0.4, 0.9) : clamp(p.st.mins / (34 * 90), 0, 1);
       progressSeasonBatch(p, g.clubs[p.club]?.fac?.train || 2, share);
     }
     p.car.apps += p.st.apps; p.car.g += p.st.g; p.car.as += p.st.as;
@@ -1229,6 +1282,19 @@ export function nextSeason(g) {
     const pos = rows ? rows.findIndex((r) => r.cid === cid) + 1 : 0;
     if (pos && pos > repRank(g, cid) + 4 && chance(0.6)) changeManager(g, cid);
   }
+  // clubs étrangers : effectif réel complété par des joueurs générés
+  for (const c of Object.values(g.clubs)) {
+    if (!LEAGUES[c.lg].foreign) continue;
+    let sq = squadOf(g, c.id);
+    while (sq.length < 20) {
+      const line = needPos(g, c.id);
+      const p = genPlayer({ pos: pick(POS_OF[line]), target: ovrForRep(c.rep) - rnd(1, 7), club: c.id, country: LEAGUES[c.lg].cc });
+      Object.assign(p, { at: c.id, until: g.season + rint(1, 3), joined: g.season });
+      g.players[p.id] = p;
+      dirty(g);
+      sq = squadOf(g, c.id);
+    }
+  }
   let free = Object.values(g.players).filter((p) => !p.club);
   if (free.length > 130) { free.sort((a, b) => rawAt(a, a.pos) - rawAt(b, b.pos)).slice(0, free.length - 130).forEach((p) => delete g.players[p.id]); free = free.slice(-130); }
   if (free.length < 80) for (let i = 0; i < 80 - free.length; i++) {
@@ -1268,7 +1334,7 @@ export function nextSeason(g) {
   }
   if (sackedNow) { startSeason(g); sack(g, 'La saison a été trop loin des attentes. La direction met fin à votre contrat.'); return; }
   startSeason(g);
-  g.tactic.fam = Math.max(60, g.tactic.fam - 10);
+  setFam(g.tactic, g.tactic.formation, Math.max(60, g.tactic.fam - 10));
 }
 // Calendrier sans club utilisateur jouable (avant une reprise de poste)
 function startSeason2(g) {

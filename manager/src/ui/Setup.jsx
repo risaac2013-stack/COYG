@@ -109,7 +109,6 @@ export function Setup({ onStart }) {
       <div className="sticky top-0 z-10 bg-navy/95 backdrop-blur px-4 h-12 shrink-0 flex items-center gap-2 border-b border-line">
         <button onClick={() => setStep(0)} className="w-10 h-10 -ml-2 grid place-items-center text-muted" aria-label="Retour"><Icon name="back" /></button>
         <div className="font-display text-[18px] leading-none flex-1">Votre club</div>
-        <button onClick={() => { setWorld(newWorld({})); setSel(null); }} className="text-[12px] text-yellow font-bold min-h-[40px] px-2">Regénérer les effectifs</button>
         <Btn small className="portrait:hidden" disabled={mode === 'pick' && !sel} onClick={start}>{mode === 'pick' ? (sel ? `Signer à ${world.clubs[sel].name}` : 'Choisissez un club') : 'Fonder le club'}</Btn>
       </div>
       <div className="px-4 pt-3 pb-28 landscape:pb-3 space-y-3 landscape:space-y-0 landscape:flex-1 landscape:min-h-0 landscape:grid landscape:grid-cols-[280px_minmax(0,1fr)] landscape:gap-4">

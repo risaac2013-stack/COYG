@@ -11,12 +11,13 @@ import { Club } from './ui/Club.jsx';
 import { EndSeason, Sacked } from './ui/EndSeason.jsx';
 import { Moments } from './ui/Moments.jsx';
 import { unlock } from './sfx.js';
-import { userClub, yearLabel, isWindow, leagueOf, advanceDay } from './game.js';
-import { todayMatch, nextUserMatch, fmtDate } from './comps.js';
+import { userClub, yearLabel, isWindow, leagueOf, advanceDay, sessionOf, SESSION } from './game.js';
+import { todayMatch, nextUserMatch, fmtDate, dow } from './comps.js';
 import { money } from './util.js';
 import { compact, hydrate } from './save.js';
+import { DRILLS } from './data.js';
 
-const KEY = 'vestiaire-carriere-v4';
+const KEY = 'vestiaire-carriere-v5';
 function load() {
   try {
     const s = localStorage.getItem(KEY);
@@ -95,6 +96,16 @@ function App({ initial }) {
     else if (when) toast(when);
     return r;
   };
+  // Un seul jour : pour suivre les séances une par une
+  const nextDay = () => {
+    if (todayMatch(gRef.current)) { setTab('match'); return; }
+    act((d) => runDays(d, () => true));
+    const d = gRef.current;
+    if (todayMatch(d)) { setTab('match'); toast('Jour de match'); return; }
+    const s = sessionOf(d, d.day);
+    const drill = s === 'train' && d.training.plan?.[dow(d.day)];
+    toast(`${fmtDate(d, d.day, { weekday: 'long', day: 'numeric', month: 'long' })} · ${drill ? `séance ${DRILLS[drill].label.toLowerCase()}` : SESSION[s].label.toLowerCase()}`);
+  };
   const ctx = { g, act, replace, toast, confirm, openPlayer: setPlayerId, openTalk: setTalkId, tab, setTab, live, setLive, advance };
 
   if (!g) return (
@@ -141,7 +152,7 @@ function App({ initial }) {
             </div>
             {busy && (tm
               ? <button onClick={() => setTab('match')} className="shrink-0 h-9 px-3.5 rounded-full bg-red text-cream font-extrabold text-[13px]">Jour de match</button>
-              : <button onClick={() => advance()} className="shrink-0 h-9 pl-3.5 pr-3 rounded-full bg-yellow text-navy font-extrabold text-[13px] flex items-center gap-1.5">Continuer<span className="text-[11px] font-bold opacity-60 portrait:hidden">{days != null ? (days <= 1 ? 'match demain' : `match dans ${days} j`) : ''}</span><Icon name="play" size={14} /></button>)}
+              : <><button onClick={nextDay} aria-label="Avancer d'un jour" className="shrink-0 h-9 px-3 rounded-full bg-surface text-cream font-extrabold text-[12px]">+1 j</button><button onClick={() => advance()} className="shrink-0 h-9 pl-3.5 pr-3 rounded-full bg-yellow text-navy font-extrabold text-[13px] flex items-center gap-1.5">Continuer<span className="text-[11px] font-bold opacity-60 portrait:hidden">{days != null ? (days <= 1 ? 'match demain' : `match dans ${days} j`) : ''}</span><Icon name="play" size={14} /></button></>)}
           </header>
           <main className="flex-1 min-h-0 p-2 pl-[max(8px,env(safe-area-inset-left))] pr-[max(8px,env(safe-area-inset-right))]">
             <div className="h-full max-w-[1200px] mx-auto"><Screen key={tab} /></div>

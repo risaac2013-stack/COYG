@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { DRILLS } from '../data.js';
 import { useGame, Crest, Btn, Panel, Panes, Spark, Bar, Empty, Seg, moodColor } from './kit.jsx';
-import { userClub, table, userPos, squadOf, handleRequest, simWeek, isWindow, windowName, wageBill, windows, sessionOf, SESSION } from '../game.js';
+import { userClub, table, userPos, squadOf, handleRequest, simWeek, isWindow, windowName, windowLabel, wageBill, sessionOf, SESSION } from '../game.js';
 import { todayMatch, nextUserMatch, userMatchOn, fmtDate, dow, uclTable } from '../comps.js';
 import { LEAGUES, SIM_LEAGUES } from '../clubs.js';
 import { money, avg } from '../util.js';
@@ -194,7 +195,7 @@ function WeekStrip() {
                 <span className="truncate font-bold">{m.home_ ? '' : '@ '}{opp.name}</span>
                 {m.res && <span className="ml-auto tabular-nums font-extrabold whitespace-nowrap shrink-0">{m.res.hg}-{m.res.ag}</span>}
               </span>
-            ) : <span className={`flex-1 ${today ? '' : s === 'repos' ? 'text-muted' : 'text-cream/75'}`}>{SESSION[s].label}</span>}
+            ) : <span className={`flex-1 ${today ? '' : s === 'repos' ? 'text-muted' : 'text-cream/75'}`}>{s === 'train' && g.training.plan?.[i] ? `Séance ${DRILLS[g.training.plan[i]].label.toLowerCase()}${g.training.plan[i] === 'tactique' ? ` (${g.training.drill || g.tactic.formation})` : ''}` : SESSION[s].label}</span>}
           </div>
         );
       })}
@@ -224,10 +225,9 @@ export function Home() {
   const m = todayMatch(g) || nextUserMatch(g);
   const unread = g.inbox.filter((x) => !x.read).length;
   const status = g.phase === 'pre' ? null : pos <= target ? ['Dans les clous', 'bg-yellow text-navy'] : pos <= target + 2 ? ['Ça se joue', 'bg-cream text-navy'] : ['En retard', 'bg-red text-cream'];
-  const w = windows(g);
 
   const week = (
-    <Panel title="Cette semaine" right={<span className="text-muted font-semibold">{isWindow(g) ? `Mercato ${windowName(g)} ouvert` : g.phase === 'season' && g.md < w.winter[0] ? `Mercato : J${w.winter[0] + 1}` : 'Mercato fermé'}</span>}>
+    <Panel title="Cette semaine" right={<span className="text-muted font-semibold">{isWindow(g) ? `Mercato ouvert ${windowLabel(g)}` : `Mercato ${windowLabel(g)}`}</span>}>
       <MatchCard m={m} />
       <WeekStrip />
       <div className="grid grid-cols-4 gap-1.5 mt-2">

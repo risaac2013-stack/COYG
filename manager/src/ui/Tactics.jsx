@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useGame, Seg, Btn, Sheet, PosTag, Ovr, Bar, moodColor, Panel, Panes } from './kit.jsx';
-import { squadOf, autoLineup, validateLineup, userClub, sessionOf, SESSION } from '../game.js';
+import { squadOf, autoLineup, validateLineup, userClub, sessionOf, SESSION, famOf, switchFormation } from '../game.js';
 import { dow } from '../comps.js';
 import { avg } from '../util.js';
 import { ovrAt, ovr, fullName, familiarity } from '../player.js';
-import { FORMATIONS, FORMATION_XY, STYLES, MENTALITY, PRESSING, LINE, POS_LINE, TRAINING, INTENSITY } from '../data.js';
+import { FORMATIONS, FORMATION_XY, STYLES, MENTALITY, PRESSING, LINE, POS_LINE, TRAINING, INTENSITY, DRILLS } from '../data.js';
 import { cond } from '../engine.js';
 
 // Tableau tactique de la marque : fond bleu, lignes de craie, jetons ronds (rouge = nous, crème = gardien, jaune = sélection)
@@ -63,6 +63,9 @@ function TrainingWeek() {
   const start = g.day - dow(g.day);
   const sq = squadOf(g, g.user);
   const fit = avg(sq.filter((p) => p.inj <= 0).map((p) => p.fit));
+  const fams = Object.entries({ ...(g.tactic.famBy || {}), [g.tactic.formation]: g.tactic.fam }).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const pr = g.prep || {};
+  const prep = [['Attaque', pr.att], ['Défense', pr.def], ['CPA', pr.cpa]].filter(([, v]) => v > 0);
   return (
     <Panel title="Entraînement" right={<span className="text-muted font-semibold">Condition moyenne {Math.round(fit)}</span>}>
       <div className="text-[11px] font-bold text-muted uppercase mb-1">Thème de la semaine</div>
@@ -75,22 +78,48 @@ function TrainingWeek() {
         ))}
       </div>
       <Choice label="Intensité" value={tr.intensity} options={INTENSITY} onChange={(v) => act((d) => { d.training.intensity = v; })} desc={tr.intensity === 'high' ? 'Plus de progrès, plus de blessures' : tr.intensity === 'low' ? 'Plus de fraîcheur' : ''} />
-      <div className="text-[11px] font-bold text-muted uppercase mt-3 mb-1">Programme · touchez un jour pour le repos</div>
+      <div className="text-[11px] font-bold text-muted uppercase mt-3 mb-1">Programme · touchez un jour pour choisir la séance</div>
       <div className="grid grid-cols-7 gap-1">
         {DAYS.map((l, i) => {
           const day = start + i;
           const sess = sessionOf(g, day);
           const fixed = sess === 'match' || sess === 'recup' || sess === 'veille';
-          const off = plan[i] === 'repos';
+          const drill = plan[i] || 'auto';
           const today = day === g.day;
+          const label = sess === 'train' ? (drill === 'auto' ? TRAINING[tr.focus]?.label.slice(0, 6) : DRILLS[drill].short) : SESSION[sess].label.split(' ')[0];
+          const tone = sess === 'match' ? 'bg-red' : sess === 'repos' ? 'bg-deep text-muted' : fixed ? 'bg-tile' : drill === 'auto' ? 'bg-cream text-navy' : 'bg-yellow text-navy';
           return (
-            <button key={i} disabled={fixed} onClick={() => act((d) => { d.training.plan = { ...(d.training.plan || {}) }; if (off) delete d.training.plan[i]; else d.training.plan[i] = 'repos'; })}
-              className={`rounded-[8px] py-1.5 text-center ${sess === 'match' ? 'bg-red' : sess === 'repos' ? 'bg-deep text-muted' : fixed ? 'bg-tile' : 'bg-cream text-navy'} ${today ? 'ring-2 ring-yellow' : ''} disabled:cursor-default`}>
+            <label key={i} className={`relative rounded-[8px] py-1.5 text-center ${tone} ${today ? 'ring-2 ring-yellow' : ''} ${fixed ? '' : 'cursor-pointer'}`}>
               <div className="text-[10px] font-extrabold uppercase">{l}</div>
-              <div className="text-[9px] font-bold mt-0.5 leading-tight">{sess === 'train' ? TRAINING[tr.focus]?.label.slice(0, 6) : SESSION[sess].label.split(' ')[0]}</div>
-            </button>
+              <div className="text-[9px] font-bold mt-0.5 leading-tight truncate px-0.5">{label}</div>
+              {!fixed && (
+                <select aria-label={`Séance du ${l}`} value={sess === 'repos' && !plan[i] ? 'repos' : drill} onChange={(e) => act((d) => { const v = e.target.value; d.training.plan = { ...(d.training.plan || {}) }; if (v === 'auto') delete d.training.plan[i]; else d.training.plan[i] = v; })}
+                  className="absolute inset-0 opacity-0 cursor-pointer">
+                  {Object.entries(DRILLS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                </select>
+              )}
+            </label>
           );
         })}
+      </div>
+      {Object.values(plan).includes('tactique') && (
+        <div className="flex items-center justify-between gap-2 mt-2">
+          <span className="text-[11px] font-bold text-muted uppercase">Schéma répété</span>
+          <select aria-label="Schéma répété" value={tr.drill || g.tactic.formation} onChange={(e) => act((d) => { d.training.drill = e.target.value; })} className="h-7 rounded-full px-2 text-[12px] font-bold bg-deep text-cream">
+            {Object.keys(FORMATIONS).map((f) => <option key={f} value={f}>{f}{f === g.tactic.formation ? ' (actuel)' : ''}</option>)}
+          </select>
+        </div>
+      )}
+      {prep.length > 0 && <div className="flex flex-wrap gap-1 mt-2">{prep.map(([k, v]) => <span key={k} className="rounded-full bg-yellow text-navy px-2 py-0.5 text-[11px] font-extrabold">{k} +{v}</span>)}<span className="text-[11px] text-muted font-semibold self-center">au prochain match</span></div>}
+      <div className="text-[11px] font-bold text-muted uppercase mt-3 mb-1">Alchimie par schéma</div>
+      <div className="space-y-1">
+        {fams.map(([f, v]) => (
+          <div key={f} className="flex items-center gap-2 text-[12px]">
+            <span className={`w-[58px] font-bold tabular-nums ${f === g.tactic.formation ? 'text-yellow' : ''}`}>{f}</span>
+            <span className="flex-1"><Bar value={v} h={4} color={f === g.tactic.formation ? 'bg-yellow' : 'bg-cream/70'} /></span>
+            <span className="w-7 text-right tabular-nums text-muted font-bold">{Math.round(v)}</span>
+          </div>
+        ))}
       </div>
       <p className="text-[11px] text-muted mt-2 leading-snug">Le lendemain d'un match, c'est récup. La veille, mise en place. Centre d'entraînement niveau {userClub(g).fac.train}/5.</p>
     </Panel>
@@ -109,8 +138,9 @@ export function Tactics() {
 
   const changeFormation = (f) => {
     if (f === t.formation) return;
-    const go = () => { act((d) => { d.tactic.formation = f; d.tactic.fam = Math.max(20, d.tactic.fam - 22); autoLineup(d); }); toast(`On passe en ${f}. Il va falloir le répéter à l'entraînement.`); };
-    if (t.fam > 60) confirm('Changer de système ?', `Les automatismes vont en prendre un coup (${Math.round(t.fam)} → ${Math.max(20, Math.round(t.fam - 22))}). Un entraînement collectif les fera remonter.`, go);
+    const nf = Math.round(famOf(t, f));
+    const go = () => { act((d) => { switchFormation(d.tactic, f); autoLineup(d); }); toast(nf >= 65 ? `On passe en ${f}. Les joueurs le connaissent.` : `On passe en ${f}. Programmez des séances « Schéma » pour le faire rentrer.`); };
+    if (nf < t.fam - 10) confirm('Changer de système ?', `Alchimie en ${f} : ${nf}, contre ${Math.round(t.fam)} en ${t.formation}. Des séances « Schéma » la feront monter, et l'ancien système reste en mémoire.`, go);
     else go();
   };
 

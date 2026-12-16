@@ -143,6 +143,16 @@ export const TRAINING = {
   jeunes: { label: 'Jeunes', desc: 'Les moins de 21 ans passent en priorité.' },
   repos: { label: 'Récup', desc: 'Fraîcheur et moral. Personne ne progresse.' },
 };
+// Séances du jour (programme de la semaine)
+export const DRILLS = {
+  auto: { label: 'Thème', short: 'Thème', desc: 'Suit le thème de la semaine.' },
+  attaque: { label: 'Attaque', short: 'Att.', desc: 'Finition, centres, appels. Bonus offensif au prochain match.' },
+  defense: { label: 'Défense', short: 'Déf.', desc: 'Placement, duels, bloc. Bonus défensif au prochain match.' },
+  tactique: { label: 'Schéma', short: 'Schéma', desc: 'On répète un système : son alchimie monte.' },
+  cpa: { label: 'Coups de pied arrêtés', short: 'CPA', desc: 'Corners et coups francs travaillés.' },
+  physique: { label: 'Physique', short: 'Phys.', desc: 'Endurance et vitesse. Fatigue un peu plus.' },
+  repos: { label: 'Repos', short: 'Repos', desc: 'Journée off : fraîcheur.' },
+};
 export const INTENSITY = { low: 'Légère', mid: 'Normale', high: 'Intense' };
 
 export const SEASON_WEEKS = 52;

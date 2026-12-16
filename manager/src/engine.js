@@ -107,6 +107,8 @@ export function computeStrength(side, opp) {
   if (t.line === 'high') mid *= 1.03;
   if (t.line === 'low') { def *= 1.04; att *= 0.97; }
   if (side.home) { att *= 1.04; mid *= 1.03; }
+  // séances de la semaine (attaque, défense, coups de pied arrêtés)
+  if (side.prep) { att *= 1 + 0.012 * (side.prep.att || 0) + 0.006 * (side.prep.cpa || 0); def *= 1 + 0.012 * (side.prep.def || 0); }
   if (opp && !side.home && opp.rep - side.rep > 15) { att *= 0.98; mid *= 0.98; }
   // Meneur de jeu désigné
   const pm = side.roles.playmaker && side.live[side.roles.playmaker];

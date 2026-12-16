@@ -1,9 +1,9 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useGame, Seg, Btn, Sheet, Stepper, Empty, Crest, Icon, PosTag, Ovr, Panel, Panes } from './kit.jsx';
 import { fmtDate } from '../comps.js';
-import { userClub, wageBill, isWindow, windowName, windows, squadOf, respondOffer } from '../game.js';
-import { openTalk, offerClub, offerContract, suggestContract, askingPrice, canRecruit, evaluateContract } from '../market.js';
-import { ovr, value, longName, fullName, potStars } from '../player.js';
+import { userClub, wageBill, isWindow, windowName, windowLabel, squadOf, respondOffer } from '../game.js';
+import { openTalk, offerClub, offerContract, suggestContract, askingPrice, canRecruit, evaluateContract, clubForecast, roundFee } from '../market.js';
+import { ovr, value, longName, fullName, potStars, potentialRange, marketWage } from '../player.js';
 import { POS_LINE, ROLES, AGENTS } from '../data.js';
 import { LEAGUES } from '../clubs.js';
 import { money } from '../util.js';
@@ -48,8 +48,7 @@ function WindowStrip() {
   const bill = wageBill(g, g.user);
   const open = isWindow(g);
   const rec = canRecruit(g);
-  const w = windows(g);
-  const when = open ? (windowName(g) === 'été' ? `jusqu'à la J${w.summer}` : `jusqu'à la J${w.winter[1]}`) : g.md < w.winter[0] ? `rouvre à la J${w.winter[0] + 1}` : 'rouvre cet été';
+  const when = windowLabel(g);
   const room = uc.wCap - bill;
   return (
     <div className={`rounded-[10px] px-3 py-2 ${open ? 'bg-yellow text-navy on-light' : 'bg-deep'}`}>
@@ -67,37 +66,72 @@ function WindowStrip() {
 }
 
 const LINES = [['all', 'Tous'], ['G', 'G'], ['D', 'Déf'], ['M', 'Mil'], ['A', 'Att']];
+const PROFILES = [['all', 'Tous'], ['afford', 'Abordables'], ['prime', '22-29 ans'], ['young', 'Pépites'], ['free', 'Libres']];
+const PRICES = [[0, 'Prix : tous'], [-1, 'Mon budget'], [5e6, '≤ 5 M€'], [15e6, '≤ 15 M€'], [40e6, '≤ 40 M€'], [80e6, '≤ 80 M€']];
+const MINS = [[0, 'Note : toutes'], [65, '65+'], [70, '70+'], [75, '75+'], [80, '80+']];
+const SORTS = [['int', 'Tri : intérêt'], ['ovr', 'Tri : note'], ['pot', 'Tri : potentiel'], ['val', 'Tri : valeur'], ['age', 'Tri : âge']];
+// Intérêt : la note, plus la marge de progression, moins l'âge qui pèse
+export const interest = (p) => ovr(p) + Math.max(0, p.pot - ovr(p)) * 0.45 - Math.max(0, p.age - 28) * 1.6;
+const Sel = ({ id, value, onChange, options }) => (
+  <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="h-7 rounded-full bg-deep px-2.5 text-[12px] font-bold outline-none focus:ring-2 focus:ring-yellow max-w-[150px]">
+    {options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+  </select>
+);
 
 function Market() {
   const { g, openPlayer } = useGame();
   const [q, setQ] = useState('');
   const [line, setLine] = useState('all');
-  const [filter, setFilter] = useState('afford');
+  const [prof, setProfRaw] = useState('all');
+  const setProf = (v) => { setProfRaw(v); if (v === 'young') setSort('pot'); };
+  const [lg, setLg] = useState('all');
+  const [price, setPrice] = useState(0);
+  const [min, setMin] = useState(0);
+  const [sort, setSort] = useState('int');
   const uc = userClub(g);
+  const room = Math.max(0, uc.wCap - wageBill(g, g.user));
+  const lgOpts = useMemo(() => [['all', 'Tous championnats'], ...Object.keys(LEAGUES).filter((k) => LEAGUES[k].sim).map((k) => [k, LEAGUES[k].name]), ['foreign', 'Étranger']], []);
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
+    const cap = +price === -1 ? uc.tBudget * 1.1 : +price;
     return Object.values(g.players).filter((p) => {
       if (p.youth || p.club === g.user || (p.loan && p.loan.to === g.user)) return false;
-      if (filter === 'free' && p.club) return false;
       if (line !== 'all' && POS_LINE[p.pos] !== line) return false;
-      if (filter === 'young' && p.age > 21) return false;
+      if (prof === 'free' && p.club) return false;
+      if (prof === 'young' && (p.age > 21 || p.pot < ovr(p) + 6)) return false;
+      if (prof === 'prime' && (p.age < 22 || p.age > 29)) return false;
+      if (prof === 'afford' && ((p.club && value(p, g.season) > uc.tBudget * 1.1) || marketWage(p) * 0.9 > room + 2000)) return false;
+      if (lg !== 'all') {
+        const L = p.club ? LEAGUES[g.clubs[p.club].lg] : null;
+        if (lg === 'foreign' ? !L?.foreign : g.clubs[p.club]?.lg !== lg) return false;
+      }
+      if (cap && p.club && value(p, g.season) > cap) return false;
+      if (+min && ovr(p) < +min) return false;
       if (needle && !`${p.fn} ${p.ln}`.toLowerCase().includes(needle) && !(p.club && g.clubs[p.club].name.toLowerCase().includes(needle))) return false;
-      if (filter === 'afford' && p.club && value(p, g.season) > uc.tBudget * 1.1) return false;
       return true;
-    }).sort((a, b) => ovr(b) - ovr(a)).slice(0, 80);
-  }, [g, q, line, filter]);
+    }).map((p) => [p, sort === 'int' ? -interest(p) : sort === 'ovr' ? -ovr(p) : sort === 'pot' ? -potentialRange(p, false)[1] : sort === 'val' ? -value(p, g.season) : p.age]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+  }, [g, q, line, prof, lg, price, min, sort]);
   return (
     <Panel title="Marché" body="p-1"
-      right={<div className="relative">
-        <Icon name="search" size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-muted" />
-        <input id="market-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, club" className="w-[130px] h-7 rounded-full bg-deep pl-7 pr-2 text-[12px] font-semibold outline-none focus:ring-2 focus:ring-yellow placeholder:text-muted" />
+      right={<div className="flex items-center gap-2">
+        <span className="text-[11px] text-muted font-bold portrait:hidden">{list.length > 250 ? `250 sur ${list.length}` : `${list.length} joueur${list.length > 1 ? 's' : ''}`}</span>
+        <div className="relative">
+          <Icon name="search" size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-muted" />
+          <input id="market-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, club" className="w-[120px] h-7 rounded-full bg-deep pl-7 pr-2 text-[12px] font-semibold outline-none focus:ring-2 focus:ring-yellow placeholder:text-muted" />
+        </div>
       </div>}>
       <div className="flex gap-1.5 px-1 pb-1 overflow-x-auto no-scrollbar">
         <Seg small value={line} onChange={setLine} options={LINES} />
-        <Seg small value={filter} onChange={setFilter} options={[['afford', 'Abordables'], ['all', 'Tous'], ['free', 'Libres'], ['young', '-21 ans']]} />
+        <Seg small value={prof} onChange={setProf} options={PROFILES} />
       </div>
-      {list.length ? <PlayerTable list={list} own={false} onRow={(p) => openPlayer(p.id)} cols={['age', 'ovr', 'pot', 'club', 'val']} hide={['pot', 'club']} />
-        : <Empty title="Personne" text="Retirez un filtre." />}
+      <div className="flex gap-1.5 px-1 pb-1.5 overflow-x-auto no-scrollbar">
+        <Sel id="market-league" value={lg} onChange={setLg} options={lgOpts} />
+        <Sel id="market-price" value={price} onChange={setPrice} options={PRICES} />
+        <Sel id="market-min" value={min} onChange={setMin} options={MINS} />
+        <Sel id="market-sort" value={sort} onChange={setSort} options={SORTS} />
+      </div>
+      {list.length ? <PlayerTable key={sort + prof} list={list} own={false} onRow={(p) => openPlayer(p.id)} cols={['age', 'ovr', 'pot', 'club', 'val']} hide={['club']} initialSort="given" limit={250} />
+        : <Empty title="Personne" text="Élargissez les filtres." />}
     </Panel>
   );
 }
@@ -168,8 +202,35 @@ function Bubble({ who, text }) {
   );
 }
 
-function Patience({ n, max }) {
-  return <span className="inline-flex gap-1" aria-label={`Patience ${n} sur ${max}`}>{Array.from({ length: max }).map((_, i) => <span key={i} className={`w-2 h-2 rounded-full ${i < n ? 'bg-yellow' : 'bg-cream/15'}`} />)}</span>;
+// Jauge d'humeur : vert détendu, jaune agacé, rouge à bout
+function MoodGauge({ label, v }) {
+  const m = Math.max(0, Math.round(v ?? 100));
+  const [word, col] = m >= 70 ? ['Détendu', 'bg-[#3BB273]'] : m >= 40 ? ['Agacé', 'bg-yellow'] : ['À bout', 'bg-red'];
+  return (
+    <div className="flex-1 min-w-0" aria-label={`${label} : ${word}`}>
+      <div className="flex justify-between text-[11px] font-bold"><span className="text-muted truncate">{label}</span><span className={m < 40 ? 'text-red' : m < 70 ? 'text-yellow' : 'text-[#3BB273]'}>{word}</span></div>
+      <div className="h-1.5 rounded-full bg-cream/10 mt-1 overflow-hidden"><div className={`h-full rounded-full transition-all duration-500 ${col}`} style={{ width: `${m}%` }} /></div>
+    </div>
+  );
+}
+
+// Échelle des prix : leur demande, votre offre, et la zone où vos recruteurs pensent qu'ils céderont
+function FeeScale({ t, fee }) {
+  const lo = Math.min(t.hint?.[0] ?? t.ask * 0.85, fee) * 0.92;
+  const hi = Math.max(t.ask, fee) * 1.04;
+  const x = (v) => `${Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100))}%`;
+  const [h0, h1] = t.hint || [t.ask * 0.85, t.ask * 0.92];
+  return (
+    <div className="rounded-[10px] bg-deep px-3 pt-2 pb-2.5">
+      <div className="flex justify-between text-[11px] font-bold text-muted"><span>Zone d'accord estimée</span><span className="text-cream">{money(h0)} – {money(h1)}</span></div>
+      <div className="relative h-2 rounded-full bg-cream/10 mt-2">
+        <div className="absolute inset-y-0 rounded-full bg-yellow/35" style={{ left: x(h0), width: `calc(${x(h1)} - ${x(h0)})` }} />
+        <div className="absolute -top-1 w-0.5 h-4 bg-cream" style={{ left: x(t.ask) }} title="Leur demande" />
+        <div className="absolute -top-1.5 w-3 h-5 -ml-1.5 rounded-full bg-yellow border-2 border-navy transition-all" style={{ left: x(fee) }} title="Votre offre" />
+      </div>
+      <div className="flex justify-between text-[11px] font-semibold mt-1.5"><span className="text-muted">Votre offre <b className="text-yellow">{money(fee)}</b></span><span className="text-muted">Leur demande <b className="text-cream">{money(t.ask)}</b></span></div>
+    </div>
+  );
 }
 
 export function NegotiationSheet({ pid, onClose }) {
@@ -182,7 +243,7 @@ export function NegotiationSheet({ pid, onClose }) {
   const [c, setC] = useState(null);
   useEffect(() => {
     if (!t || !p) return;
-    if (t.status === 'club' && t.kind === 'buy') setFee(Math.round(value(p, g.season) * 0.9 / 1e4) * 1e4);
+    if (t.status === 'club' && t.kind === 'buy') setFee(roundFee(Math.min(t.ask || value(p, g.season), value(p, g.season)) * 0.9));
     if (t.status === 'player' && !c) setC(suggestContract(g, t));
   }, [pid, t?.status]);
   useEffect(() => { if (!pid) { setC(null); setSwap(null); } }, [pid]);
@@ -203,8 +264,9 @@ export function NegotiationSheet({ pid, onClose }) {
     if (r?.why === 'match') onClose();
   };
   const busy = !!t.pending;
+  const fc = t.status === 'club' && t.kind === 'buy' ? clubForecast(t, fee + (swap ? value(g.players[swap], g.season) * 0.75 : 0)) : null;
   const ev = c && t.status === 'player' && !t.loan ? evaluateContract(g, t, c) : null;
-  const mood = ev ? (ev.ratio >= 1 ? ['Ça devrait passer', 'bg-yellow text-navy'] : ev.ratio >= 0.86 ? ['Ça se discute', 'bg-cream text-navy'] : ['Il va rire', 'bg-red text-cream']) : null;
+  const mood = ev ? (ev.ratio >= 0.995 ? ['Ça devrait passer', 'bg-yellow text-navy'] : ev.ratio >= 0.9 ? ['Ça se discute', 'bg-cream text-navy'] : ev.ratio >= 0.78 ? ['Il va grincer', 'bg-cream text-navy'] : ['Il va rire', 'bg-red text-cream']) : null;
   const title = { buy: 'Transfert', loan: 'Prêt', free: 'Agent libre', renew: 'Prolongation' }[t.kind];
 
   return (
@@ -214,9 +276,9 @@ export function NegotiationSheet({ pid, onClose }) {
         <div className="flex-1 text-[13px] font-semibold text-cream/80">{p.age} ans · vaut {money(val)} · touche {money(p.wage)}/sem.</div>
         <Ovr v={ovr(p)} />
       </div>
-      <div className="flex items-center gap-4 mt-3 text-[12px] text-muted font-semibold">
-        {(t.kind === 'buy' || t.kind === 'loan') && <span className="flex items-center gap-1.5">Patience du club <Patience n={Math.max(0, t.cPatience)} max={4} /></span>}
-        <span className="flex items-center gap-1.5">Agent {AGENTS[p.agent].label.toLowerCase()} <Patience n={Math.max(0, t.pPatience)} max={AGENTS[p.agent].patience} /></span>
+      <div className="flex items-center gap-4 mt-3">
+        {(t.kind === 'buy' || t.kind === 'loan') && <MoodGauge label={`Humeur de ${g.clubs[p.club]?.short || 'club'}`} v={t.mood} />}
+        <MoodGauge label={`Agent ${AGENTS[p.agent].label.toLowerCase()}`} v={t.pMood} />
       </div>
 
       <div className="mt-2 rounded-[10px] bg-deep p-2 max-h-[30vh] landscape:max-h-[36vh] overflow-y-auto flex flex-col-reverse">
@@ -235,6 +297,8 @@ export function NegotiationSheet({ pid, onClose }) {
       {!busy && t.status === 'club' && t.kind === 'buy' && (
         <div className="mt-3 space-y-2">
           <Stepper value={fee} onChange={setFee} step={step} min={0} max={uc.tBudget} format={money} label={`Votre offre · budget ${money(uc.tBudget)}`} />
+          {t.ask > 0 && <FeeScale t={t} fee={fee + (swap ? value(g.players[swap], g.season) * 0.75 : 0)} />}
+          {fc && <div className="flex items-center justify-between text-[12px] font-bold"><span className="text-muted">Pronostic de vos recruteurs</span><span className={`rounded-full px-2.5 py-0.5 ${fc[1] === 'good' ? 'bg-yellow text-navy' : fc[1] === 'mid' ? 'bg-cream text-navy' : 'bg-red text-cream'}`}>{fc[0]}</span></div>}
           {p.clause && <div className="text-[13px] font-bold text-yellow">Clause à {money(p.clause)}. Payez-la et le club ne peut pas dire non.</div>}
           <div>
             <div className="eyebrow text-muted mb-1.5">Mettre un joueur dans la balance</div>

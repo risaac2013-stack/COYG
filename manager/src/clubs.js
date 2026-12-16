@@ -16,7 +16,18 @@ export const LEAGUES = {
   ESP2: { name: 'LaLiga 2', short: 'LL2', country: 'Espagne', cc: 'ESP', tier: 2, sim: false, up: 'ESP1', tv: 5e6, tvBonus: 0, ticket: 20, ffpLoss: 4e6 },
   ITA2: { name: 'Serie B', short: 'SB', country: 'Italie', cc: 'ITA', tier: 2, sim: false, up: 'ITA1', tv: 4e6, tvBonus: 0, ticket: 18, ffpLoss: 4e6 },
   GER2: { name: '2. Bundesliga', short: 'BL2', country: 'Allemagne', cc: 'GER', tier: 2, sim: false, up: 'GER1', tv: 8e6, tvBonus: 0, ticket: 22, ffpLoss: 5e6 },
+  // Clubs étrangers : pas de calendrier joué, mais des effectifs réels sur le marché
+  POR1: { name: 'Liga Portugal', short: 'LPO', country: 'Portugal', cc: 'POR', tier: 1, sim: false, foreign: true, tv: 6e6, tvBonus: 0, ticket: 20, ffpLoss: 8e6 },
+  NED1: { name: 'Eredivisie', short: 'ERE', country: 'Pays-Bas', cc: 'NED', tier: 1, sim: false, foreign: true, tv: 6e6, tvBonus: 0, ticket: 24, ffpLoss: 8e6 },
+  BEL1: { name: 'Pro League', short: 'JPL', country: 'Belgique', cc: 'BEL', tier: 1, sim: false, foreign: true, tv: 4e6, tvBonus: 0, ticket: 22, ffpLoss: 6e6 },
+  TUR1: { name: 'Süper Lig', short: 'SL', country: 'Turquie', cc: 'TUR', tier: 1, sim: false, foreign: true, tv: 6e6, tvBonus: 0, ticket: 20, ffpLoss: 8e6 },
+  SCO1: { name: 'Premiership', short: 'SPL', country: 'Écosse', cc: 'SCO', tier: 1, sim: false, foreign: true, tv: 3e6, tvBonus: 0, ticket: 30, ffpLoss: 6e6 },
+  BRA1: { name: 'Brasileirão', short: 'BRA', country: 'Brésil', cc: 'BRA', tier: 1, sim: false, foreign: true, tv: 6e6, tvBonus: 0, ticket: 15, ffpLoss: 8e6 },
+  ARG1: { name: 'Liga Profesional', short: 'LPF', country: 'Argentine', cc: 'ARG', tier: 1, sim: false, foreign: true, tv: 3e6, tvBonus: 0, ticket: 12, ffpLoss: 5e6 },
+  KSA1: { name: 'Saudi Pro League', short: 'SPL', country: 'Arabie saoudite', cc: 'KSA', tier: 1, sim: false, foreign: true, tv: 10e6, tvBonus: 0, ticket: 15, ffpLoss: 30e6 },
+  EUR1: { name: 'Autres championnats', short: 'EUR', country: 'Europe', cc: 'EUR', tier: 1, sim: false, foreign: true, tv: 4e6, tvBonus: 0, ticket: 20, ffpLoss: 6e6 },
 };
+export const FOREIGN_LEAGUES = Object.keys(LEAGUES).filter((k) => LEAGUES[k].foreign);
 export const SIM_LEAGUES = Object.keys(LEAGUES).filter((k) => LEAGUES[k].sim);
 export const COUNTRIES = [['ENG', 'Angleterre'], ['FRA', 'France'], ['ESP', 'Espagne'], ['ITA', 'Italie'], ['GER', 'Allemagne']];
 
@@ -141,6 +152,37 @@ export const CLUBS = {
     ['Karlsruher SC', 'KSC', '#0055A4', '#FFFFFF', 58, 34300], ['Darmstadt 98', 'SVD', '#0055A4', '#FFFFFF', 59, 17800],
     ['SC Paderborn', 'SCP', '#0055A4', '#000000', 57, 15000], ['FC Magdebourg', 'FCM', '#0055A4', '#FFFFFF', 58, 27500],
   ],
+  POR1: [
+    ['Sporting CP', 'SCP', '#00805E', '#FFFFFF', 80, 52000], ['FC Porto', 'POR', '#003893', '#FFFFFF', 80, 50000],
+    ['Benfica', 'SLB', '#E30613', '#FFFFFF', 81, 64600], ['SC Braga', 'SCB', '#E30613', '#FFFFFF', 72, 30000],
+    ['Vitória Guimarães', 'VSC', '#FFFFFF', '#000000', 64, 30000], ['FC Famalicão', 'FAM', '#0055A4', '#FFFFFF', 62, 5200],
+  ],
+  NED1: [
+    ['PSV Eindhoven', 'PSV', '#ED1C24', '#FFFFFF', 78, 35000], ['Feyenoord', 'FEY', '#E30613', '#FFFFFF', 77, 47500],
+    ['Ajax', 'AJA', '#D2122E', '#FFFFFF', 78, 55900], ['AZ Alkmaar', 'AZA', '#E30613', '#FFFFFF', 71, 19500],
+    ['FC Twente', 'TWE', '#E30613', '#FFFFFF', 66, 30200], ['FC Utrecht', 'UTR', '#E30613', '#FFFFFF', 63, 23700],
+  ],
+  BEL1: [
+    ['Club Bruges', 'CLB', '#0067B1', '#000000', 75, 29000], ['Union Saint-Gilloise', 'USG', '#FFD100', '#003DA5', 68, 9500],
+    ['KRC Genk', 'GNK', '#1E4B9C', '#FFFFFF', 67, 23700], ['RSC Anderlecht', 'AND', '#4C2A85', '#FFFFFF', 70, 21900],
+  ],
+  TUR1: [
+    ['Galatasaray', 'GAL', '#A90432', '#FDB912', 79, 54000], ['Fenerbahçe', 'FEN', '#FFED00', '#00205B', 78, 47400],
+    ['Beşiktaş', 'BJK', '#000000', '#FFFFFF', 75, 42700], ['Trabzonspor', 'TRA', '#6D0F2E', '#41A6E6', 68, 41000],
+  ],
+  SCO1: [['Celtic', 'CLT', '#018749', '#FFFFFF', 73, 60400], ['Rangers', 'RAN', '#1B458F', '#FFFFFF', 72, 51000]],
+  BRA1: [
+    ['Palmeiras', 'SEP', '#006437', '#FFFFFF', 76, 43700], ['Flamengo', 'FLA', '#C52613', '#000000', 77, 78800],
+    ['Cruzeiro', 'CRU', '#0033A0', '#FFFFFF', 70, 61900], ['Corinthians', 'COR', '#000000', '#FFFFFF', 70, 49200],
+    ['Botafogo', 'BOT', '#000000', '#FFFFFF', 70, 46900], ['Fluminense', 'FLU', '#7A0026', '#006A3D', 68, 78800],
+  ],
+  ARG1: [['River Plate', 'RIV', '#FFFFFF', '#E30613', 72, 85000], ['Boca Juniors', 'BJR', '#003DA5', '#FFD100', 72, 54000], ['Racing Club', 'RCA', '#6CABDD', '#FFFFFF', 66, 55000]],
+  KSA1: [
+    ['Al-Hilal', 'HIL', '#1E3C96', '#FFFFFF', 74, 30000], ['Al-Nassr', 'NSR', '#FFE600', '#003DA5', 72, 25000],
+    ['Al-Ahli', 'AHL', '#00843D', '#FFFFFF', 71, 62300], ['Al-Ittihad', 'ITT', '#FFE600', '#000000', 71, 62300],
+    ['Al-Qadsiah', 'QAD', '#E30613', '#FFD100', 66, 26000],
+  ],
+  EUR1: [['Red Bull Salzbourg', 'RBS', '#E30613', '#FFFFFF', 70, 30200], ['Olympiakos', 'OLY', '#E30613', '#FFFFFF', 70, 33300]],
 };
 
 // Origine des joueurs générés selon le pays du club

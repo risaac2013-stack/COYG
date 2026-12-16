@@ -1,8 +1,9 @@
 # Vestiaire : prototype de jeu de gestion de club
 
 Jeu pour téléphone, pensé d'abord pour l'horizontale (le portrait reste jouable). React 18 + Tailwind, sans backend, habillé avec le design system The Gunners Fuse.
-Sept championnats simulés avec les vrais clubs (compositions 2025-26) ; les joueurs sont générés.
-La carrière est sauvegardée dans le `localStorage` (clé `vestiaire-carriere-v4`, format compacté ; les sauvegardes v3 ne sont pas reprises) après chaque action.
+Sept championnats simulés avec les vrais clubs (compositions 2025-26). Les cinq grands championnats et une quarantaine
+de clubs étrangers ont leurs vrais joueurs ; la Championship et la Ligue 2 gardent des joueurs générés.
+La carrière est sauvegardée dans le `localStorage` (clé `vestiaire-carriere-v5`, format compacté ; les sauvegardes v4 ne sont pas reprises) après chaque action.
 
 ```
 npm install
@@ -21,6 +22,30 @@ node test/sim.mjs 3 Arsenal  # simule 3 saisons sans interface ; --keep empêche
 - Clubs, couleurs, réputations et capacités sont dans `src/clubs.js`, faciles à éditer. Pas de logos : chaque club
   est un jeton rond à ses couleurs avec son sigle.
 
+## Les joueurs réels
+
+- Source : [transfermarkt-datasets](https://github.com/dcaribou/transfermarkt-datasets) (licence CC0), arrêté
+  début juillet 2026. Les transferts de l'été 2026 n'y sont donc pas.
+- `tools/real_squads.py <dossier des CSV>` produit `src/real.json` : pour chaque club, jusqu'à 25 joueurs de
+  l'effectif 2025/26 (nom, date de naissance, poste, nationalité, valeur, fin de contrat, pied).
+- La note et le potentiel sont déduits de la valeur et de l'âge (`ratingFromValue` dans `src/gen.js`) : on inverse
+  la formule de `value()`, si bien que la valeur affichée au départ est la valeur réelle. Les jeunes ont une marge
+  de progression qui baisse avec l'âge ; les gardiens et défenseurs valent un peu moins à note égale.
+- Les attributs détaillés restent tirés au sort autour de la note. Pas de photo ni de logo.
+- Clubs étrangers (Portugal, Pays-Bas, Belgique, Turquie, Écosse, Brésil, Argentine, Arabie saoudite, Salzbourg,
+  Olympiakos) : non simulés, ils servent de marché et achètent aussi. Leurs effectifs vieillissent et se complètent
+  chaque été.
+
+## Mercato et négociation
+
+- Fenêtres datées : l'été jusqu'au 1er septembre, l'hiver du 1er janvier au 2 février.
+- Marché : filtres par ligne, profil (abordables, 22-29 ans, pépites, libres), championnat, prix, note, et tri par
+  intérêt (note + marge de progression − âge), note, potentiel, valeur ou âge. « Abordables » tient compte du budget
+  et de la marge salariale.
+- Le club vendeur a une demande affichée et un prix plancher caché. Vos recruteurs estiment une zone d'accord ;
+  une jauge suit l'humeur du club et de l'agent. Une offre au-dessus du plancher fait couper la poire en deux,
+  une offre très basse agace beaucoup, reculer agace encore plus. Une contre-offre n'est jamais sous votre offre.
+
 ## Le calendrier
 
 Le temps avance jour par jour (`g.day`, jour 0 = un lundi de mi-juillet). Le bouton « Continuer » avance jusqu'au
@@ -33,7 +58,13 @@ prochain événement (match, réponse à une offre, message important), au plus 
   puis quarts, demies et finale. Primes de participation, de victoire et de tour.
 - **Entre deux matchs** : chaque jour a sa séance (récup le lendemain d'un match, mise en place la veille, entraînement
   ou repos selon le programme). La fraîcheur remonte selon la séance et l'intensité ; un match en coûte beaucoup.
-  La rotation compte.
+  La rotation compte. Le bouton « +1 j » avance d'un seul jour.
+- **Séances du jour** : chaque jour d'entraînement peut suivre le thème de la semaine ou recevoir une séance
+  (attaque, défense, schéma, coups de pied arrêtés, physique, repos). Attaque, défense et CPA donnent un petit bonus
+  au match suivant ; la séance la plus répétée oriente la progression de la semaine.
+- **Alchimie par schéma** : chaque système a ses automatismes (`tactic.famBy`). Les séances « Schéma » font monter
+  celui que vous choisissez ; changer de système reprend son niveau au lieu de tout perdre, et un système voisin
+  (même nombre de défenseurs) part avec une partie de l'acquis. Ceux qu'on ne travaille plus s'oublient lentement.
 - **Négociations** : une offre part, la réponse arrive un à trois jours plus tard (le club, puis l'agent).
   Pendant ce temps, l'offre est en attente et les jours passent normalement.
 

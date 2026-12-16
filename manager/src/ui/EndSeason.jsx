@@ -148,7 +148,7 @@ export function Sacked() {
             </button>
           ); })}
         </div>
-        <Btn kind="ghost" className="w-full mt-4" onClick={() => { try { localStorage.removeItem('vestiaire-carriere-v4'); } catch {} replace(null); }}>Nouvelle carrière</Btn>
+        <Btn kind="ghost" className="w-full mt-4" onClick={() => { try { localStorage.removeItem('vestiaire-carriere-v5'); } catch {} replace(null); }}>Nouvelle carrière</Btn>
         </div>
       </div>
     </div>

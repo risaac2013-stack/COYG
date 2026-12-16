@@ -1,6 +1,7 @@
 import { MANAGER_NAMES, STYLES } from './data.js';
 import { LEAGUES, CLUBS } from './clubs.js';
-import { genPlayer, marketWage, value, rawAt, wageAt } from './player.js';
+import { genPlayer, marketWage, value, rawAt, wageAt, ageValueMult, contractMult, POS_VALUE } from './player.js';
+import REAL from './real.json' with { type: 'json' };
 import { rnd, rint, pick, shuffle, clamp, uid, gauss } from './util.js';
 
 export const START_YEAR = 2026;
@@ -29,6 +30,48 @@ export function genSquad(club, season, size = 22) {
     p.book = 0; p.amort = 0;
     out.push(p);
   });
+  return out;
+}
+
+// ---------- Effectifs réels (transfermarkt-datasets, saison 2025/26) ----------
+const T0 = 20260713; // début de la première saison
+const ageAt = (dob) => Math.floor((T0 - dob) / 10000);
+// Marge de progression attendue selon l'âge
+const GAP = [15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 13, 11, 9, 7, 5, 4, 3, 2, 1];
+// Note déduite de la valeur : on inverse la formule de value() pour retomber sur la valeur réelle
+export function ratingFromValue(v, age, pos, yrs) {
+  let gap = age < GAP.length ? GAP[age] : 0;
+  if (age <= 21 && v >= 4e7) gap *= 0.75;
+  const base = v / (POS_VALUE[pos] || 1) / contractMult(yrs);
+  let o = 45 + 5.6 * Math.log(base / (1e5 * ageValueMult(age, gap)));
+  o = clamp(o + gauss(0, 0.8), 44, 91);
+  const pot = gap ? clamp(Math.round(o + gap + gauss(0, 2)), Math.round(o), 95) : Math.round(o);
+  return { o, pot };
+}
+export function realPlayer([fn, ln, dob, pos, nat, val, endY, foot], club, season = 1) {
+  const age = ageAt(dob);
+  const until = endY > 2026 ? Math.min(5, endY - 2026) : rint(1, 2);
+  const { o, pot } = ratingFromValue(val, age, pos, until - season + 1);
+  const p = genPlayer({ pos, target: o, age, pot, club: club.id });
+  Object.assign(p, { fn, ln, nat, foot, real: 1, at: club.id, until, joined: season - rint(0, 3), book: 0, amort: 0 });
+  p.wage = Math.round(marketWage(p) * rnd(0.85, 1.15) / 50) * 50;
+  return p;
+}
+export function realSquad(club, season = 1) {
+  const rows = REAL[`${club.lg}:${club.short}`];
+  if (!rows) return null;
+  const out = rows.map((r) => realPlayer(r, club, season));
+  // compléter un effectif trop court (gardiens d'abord)
+  const need = [['GB', 2], ['DC', 3], ['DD', 1], ['DG', 1], ['MC', 2], ['MDC', 1], ['BU', 2], ['AG', 1], ['AD', 1]];
+  const lvl = teamLevel(out);
+  for (const [pos, n] of need) {
+    while (out.filter((p) => p.pos === pos).length < n || (out.length < 21 && pos === 'MC')) {
+      const p = genPlayer({ pos, target: lvl - rnd(4, 9), club: club.id, country: country(club) });
+      Object.assign(p, { at: club.id, until: season + rint(0, 2), joined: season, book: 0, amort: 0 });
+      out.push(p);
+      if (out.length >= 25) break;
+    }
+  }
   return out;
 }
 
@@ -83,6 +126,15 @@ export function newWorld({ demo = false } = {}) {
   const season = 1;
   for (const cid in clubs) {
     const c = clubs[cid];
+    const real = realSquad(c, season);
+    if (real) {
+      for (const p of real) players[p.id] = p;
+      // la réputation suit à moitié la force réelle de l'effectif
+      c.rep = clamp(Math.round((c.rep + (teamLevel(real) - 41) / 0.43) / 2), 40, 95);
+      c.fac = { train: facLevel(c.rep), youth: clamp(facLevel(c.rep) + rint(-1, 1), 1, 5) };
+      c.balance = Math.round(refBill(c.rep) * 52 * rnd(0.35, 0.6) / 1e5) * 1e5;
+      continue;
+    }
     if (!LEAGUES[c.lg].sim) continue;
     for (const p of genSquad(c, season, 22)) players[p.id] = p;
   }
