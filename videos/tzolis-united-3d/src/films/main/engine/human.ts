@@ -219,8 +219,8 @@ export function buildHuman(id: string, kit: Kit, gk = false): Human {
   type Layer = { l: number; mat: THREE.Material; off: (i: number, p: THREE.Vector3) => number; smooth: number; post?: (p: THREE.Vector3) => void };
   const groundY = -F.info.ground;
   const layers: Layer[] = [
-    { l: TOP, mat: kitMat(kit.shirt, kit.sleeve, kit.band, 0.74), smooth: 6,
-      off: (i, p) => 0.016 + 0.018 * sh((shirtBottom + 0.16 - p.y) / 0.16) - 0.005 * sh(sleeveW[i] * 2 - 1) },
+    { l: TOP, mat: kitMat(kit.shirt, kit.sleeve, kit.band, 0.74), smooth: 5,
+      off: (i, p) => 0.011 + 0.016 * sh((shirtBottom + 0.16 - p.y) / 0.16) - 0.005 * sh(sleeveW[i] * 2 - 1) },
     { l: SHORTS, mat: kitMat(kit.shorts, kit.shorts, kit.shorts, 0.66), smooth: 4,
       off: (_, p) => 0.006 + 0.04 * sh((hipY + 0.02 - p.y) / (hipY + 0.02 - shortBottom)) ** 1.2 },
     { l: SOCK, mat: kitMat(kit.socks, kit.socks, kit.band, 0.82), smooth: 2, off: i => 0.0035 + 0.005 * Math.max(0, nrm[i * 3 + 2]) },
@@ -302,7 +302,7 @@ export function buildHuman(id: string, kit: Kit, gk = false): Human {
     skinAttrs(g, C.a[keyP + ':skinIndex'], C.a[keyP + ':skinWeight']);
     addSkinned(g, mat, shadow);
   };
-  proxy('eyes', once('eye' + look.eyes, () => new THREE.MeshStandardMaterial({ map: TEX[`eye_${look.eyes}.png`], roughness: 0.15 })), false);
+  proxy('eyes', once('eye' + look.eyes, () => new THREE.MeshStandardMaterial({ map: TEX[`eye_${look.eyes}.png`], roughness: 0.25, color: '#e4e0da', alphaTest: 0.5 })), false);
   proxy('eyebrows/' + look.eyebrows, cardMat(look.eyebrows + '.webp', '#2a1d14'), false);
   proxy('eyelashes/' + look.eyelashes, cardMat(look.eyelashes + '.webp', '#140e0a'), false);
   proxy('hair/' + look.hair, cardMat(look.hair + '.webp', '#' + hairTint.getHexString(), 0.62), true);

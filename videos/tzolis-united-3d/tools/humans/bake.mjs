@@ -142,6 +142,8 @@ function lookFor(d) {
   const details = { 'torso-vshape-decr-incr': 0.35, 'upperleg-muscle-decr-incr': 0.7, 'lowerleg-muscle-decr-incr': 0.5, 'measure-calf-circ-decr-incr': 0.25, 'hip-scale-horiz-decr-incr': -0.25, 'measure-shoulder-dist-decr-incr': 0.15, 'stomach-tone-decr-incr': 0.4,
     'neck-scale-horiz-decr-incr': 0.15, 'measure-thigh-circ-decr-incr': 0.4 };
   for (const f of FACE) if (rnd() < 0.55) details[f] = (rnd() * 2 - 1) * 0.5;
+  // awake, focused eyes: lids a little more open, the fold lifted
+  Object.assign(details, { 'eye-height2-decr-incr': 0.45, 'eye-height1-decr-incr': 0.2, 'eye-eyefold-down-up': 0.35, 'eye-bag-decr-incr': -0.3 });
   return {
     macro: { gender: 1, age: 0.5 + (rnd() - 0.5) * 0.06, muscle: 0.86 + rnd() * 0.1, weight: 0.5 + rnd() * 0.06,
       height: Math.min(1, 0.5 + (tall - 1) * 3.2 + rnd() * 0.06), proportions: 0.78, cupsize: 0.5, firmness: 0.5,

@@ -203,4 +203,17 @@ export function animate(h: Human, s: AnimIn) {
     turnBone(h, W, 'neck_01', Y, yaw * 0.45); refresh(); turnBone(h, W, 'head', Y, yaw * 0.55); refresh();
     turnBone(h, W, 'head', X, pitch * 0.6); refresh();
   }
+  // ground contact: never through the grass; standing feet planted (dive excluded, it owns the body)
+  const diving = s.actions.some(a => a.type === 'dive' && s.t - a.t > -0.6 && s.t - a.t < 2.2);
+  if (!diving) {
+    const P = positions(h, W), gl = -h.ground;
+    let pen = Infinity;
+    for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) {
+      const i = h.bones.indexOf(h.byName[n]);
+      pen = Math.min(pen, P[i].y - gl - (h.rest[i].y - gl));
+    }
+    let dy = pen < 0 ? -pen : 0;
+    if (pen > 0) dy = -pen * (1 - sstep(0.4, 1.2, s.speed)) * (1 - actW);
+    pelvis.position.y += dy;
+  }
 }
