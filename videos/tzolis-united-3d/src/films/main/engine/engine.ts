@@ -1,7 +1,9 @@
 // The engine: built once, then `frame(S)` poses the whole world for film second S and renders it.
 import * as THREE from 'three';
 import play from '../data/play.json';
-import { buildPlayer, pose, Rig, Kit, PlayerDef, Action } from './character';
+import type { PlayerDef } from './character';
+import { buildHuman, Human, Kit } from './human';
+import { animate, Action } from './anim';
 import { ballTrack, playerTrack, Track, clamp, sstep, smooth, lerp } from './track';
 import { buildWorld, bulgeNet, W, C, WorldRefs } from './world';
 import { Ring, Ribbon, Cone, Fuse } from './fx';
@@ -13,12 +15,13 @@ export const PLAYERS = play.players as P[];
 export const tracks: Record<string, Track> = {};
 for (const d of PLAYERS) tracks[d.id] = playerTrack(d.keys, ball, { watch: d.watch, still: d.id === 'raya' });
 export const playerAt = (id: string, t: number) => tracks[id](t);
+const PIDX: Record<string, number> = Object.fromEntries(PLAYERS.map((d, i) => [d.id, i * 1.37]));
 
 // window helper: 0 -> 1 -> 0 with eased edges
 export const win = (S: number, a: number, b: number, inn = 0.35, out = 0.35) => sstep(a, a + inn, S) * (1 - sstep(b - out, b, S));
 
 type Eng = {
-  r: THREE.WebGLRenderer; w: WorldRefs; cam: THREE.PerspectiveCamera; rigs: Record<string, Rig>;
+  r: THREE.WebGLRenderer; w: WorldRefs; cam: THREE.PerspectiveCamera; rigs: Record<string, Human>;
   rings: Record<string, Ring>; bubble: Ring; homeRing: Ring;
   ribbons: Record<string, Ribbon>; cone: Cone; fuse: Fuse; grassMat: THREE.MeshStandardMaterial; trail: Ribbon;
 };
@@ -30,10 +33,10 @@ function build(): Eng {
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
   const w = buildWorld();
   const cam = new THREE.PerspectiveCamera(42, 1080 / 1920, 0.1, 600);
-  const rigs: Record<string, Rig> = {};
+  const rigs: Record<string, Human> = {};
   for (const d of PLAYERS) {
     const kit = (play.teams as Record<string, Kit>)[d.kit ?? d.team];
-    const rig = buildPlayer(d, kit, !!d.kit); rigs[d.id] = rig; w.scene.add(rig.root);
+    const rig = buildHuman(d.id, kit, !!d.kit); rigs[d.id] = rig; w.scene.add(rig.root);
   }
   const rings: Record<string, Ring> = {};
   for (const id of ['tzolis', 'gabriel', 'cb2', 'white', 'rice', 'st', 'rw']) rings[id] = new Ring(w.scene, C.y, 0.95);
@@ -85,7 +88,8 @@ export function frame(S: number, width: number, height: number) {
     rig.root.rotation.set(0, s.yaw + Math.PI / 2, 0);
     const b = ball(p), dx = b.x - s.x, dy = b.y - s.y, dist = Math.hypot(dx, dy);
     let look = Math.atan2(dy, dx) - s.yaw; while (look > Math.PI) look -= 2 * Math.PI; while (look < -Math.PI) look += 2 * Math.PI;
-    pose(rig, { speed: s.speed, ph: s.ph, lean: s.lean, turn: s.turn, t: p, actions: d.actions ?? [], lookYaw: dist < 40 ? -look : 0, lookPitch: clamp(-(b.z - 1.6) / Math.max(2, dist), -0.4, 0.3) });
+    animate(rig, { t: p, speed: s.speed, phase: s.ph, lean: s.lean, turn: s.turn, actions: d.actions ?? [], lookYaw: dist < 45 ? look : 0,
+      lookPitch: clamp(-(b.z - 1.5) / Math.max(2, dist), -0.4, 0.3), idle: d.kit ? 'ready' : 'idle', seed: PIDX[d.id] });
   }
   // ball
   const b = ball(p); w.ball.position.copy(W(b.x, b.y, b.z)); w.ballSpin.rotation.set(b.spin, b.spin * 0.3, 0);

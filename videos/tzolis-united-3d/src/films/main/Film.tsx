@@ -5,7 +5,9 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { AbsoluteFill, Img, continueRender, delayRender, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import * as THREE from 'three';
 import voice from './data/voice.json';
-import { frame as drawFrame, engine, tracks, win, ball } from './engine/engine';
+import { frame as drawFrame, engine, tracks, win, ball, PLAYERS } from './engine/engine';
+import { loadHumans } from './engine/human';
+import { loadClips } from './engine/anim';
 import { cameraAt, applyCamera, playAt } from './engine/scene';
 import { W, C } from './engine/world';
 import { sstep, smoother } from './engine/track';
@@ -32,7 +34,7 @@ const Stage: React.FC<{ S: number; w: number; h: number }> = ({ S, w, h }) => {
   const ref = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [handle] = useState(() => delayRender('fonts + engine'));
-  useEffect(() => { loadFonts().then(() => { engine(); setReady(true); continueRender(handle); }); }, [handle]);
+  useEffect(() => { Promise.all([loadFonts(), loadHumans(PLAYERS.map(d => d.id)), loadClips()]).then(() => { engine(); setReady(true); continueRender(handle); }); }, [handle]);
   useLayoutEffect(() => {
     if (!ready || !ref.current) return;
     const { r } = engine();

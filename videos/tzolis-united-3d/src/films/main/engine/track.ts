@@ -38,6 +38,12 @@ export function ballTrack(keys: number[][]): BallFn {
 
 export type Sample = { x: number; y: number; speed: number; ph: number; yaw: number; lean: number; turn: number };
 export type Track = (t: number) => Sample;
+// stride length (one full gait cycle) by speed, from the motion-capture cycles, opened up for sprints
+export function strideAt(v: number) {
+  const pts: [number, number][] = [[0, 1.2], [1.54, 1.69], [2.9, 2.22], [3.67, 2.81], [4.39, 2.9], [8.5, 4.4]];
+  for (let i = 1; i < pts.length; i++) if (v <= pts[i][0]) { const [a, sa] = pts[i - 1], [b, sb] = pts[i]; return sa + (sb - sa) * (v - a) / (b - a); }
+  return 4.4;
+}
 
 // Player track: Gaussian smoothing in time (acceleration, rounded corners), idle wander, step phase from a
 // speed-based cadence, yaw from the run direction or towards the ball when slow, lean from acceleration.
@@ -74,7 +80,7 @@ export function playerTrack(keys: number[][], ball: BallFn, o: { seed?: number; 
   for (let j = -R2; j <= R2; j++) { const w = Math.exp(-j * j / (2 * sg2 * sg2)); k2.push(w); s2 += w; }
   for (let i = 0; i < N; i++) { let a = 0; for (let j = -R2; j <= R2; j++) a += un[Math.min(N - 1, Math.max(0, i + j))] * k2[j + R2]; YAW[i] = a / s2; }
   for (let i = 0; i < N; i++) {
-    if (i) PH[i] = PH[i - 1] + dt * 2 * Math.PI * (0.85 + 0.2 * S[i]) * clamp(S[i] / 0.3);
+    if (i) PH[i] = PH[i - 1] + dt * S[i] / strideAt(S[i]); // gait cycles (one cycle = two steps)
     const b = Math.min(N - 1, i + 4), a = Math.max(0, i - 4);
     LEAN[i] = clamp((S[b] - S[a]) / ((b - a) * dt) * 0.02, -0.12, 0.14);
     TURN[i] = clamp((YAW[b] - YAW[a]) / ((b - a) * dt) * 0.08, -0.3, 0.3);

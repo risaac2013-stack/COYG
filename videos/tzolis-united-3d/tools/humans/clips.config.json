@@ -1,0 +1,74 @@
+{
+ "idle": {
+  "file": "82_08.bvh",
+  "type": "loop",
+  "from": 60,
+  "to": 1000
+ },
+ "ready": {
+  "file": "77_03.bvh",
+  "type": "loop",
+  "from": 200,
+  "to": 900
+ },
+ "walk": {
+  "file": "07_01.bvh",
+  "type": "cycle"
+ },
+ "jog": {
+  "file": "16_36.bvh",
+  "type": "cycle"
+ },
+ "run": {
+  "file": "09_09.bvh",
+  "type": "cycle"
+ },
+ "sprint": {
+  "file": "127_06.bvh",
+  "type": "cycle"
+ },
+ "kick1": {
+  "file": "10_01.bvh",
+  "type": "action",
+  "contact": "auto",
+  "foot": "right"
+ },
+ "kick2": {
+  "file": "10_02.bvh",
+  "type": "action",
+  "contact": "auto",
+  "foot": "right"
+ },
+ "kick3": {
+  "file": "10_03.bvh",
+  "type": "action",
+  "contact": "auto",
+  "foot": "right"
+ },
+ "kick5": {
+  "file": "10_05.bvh",
+  "type": "action",
+  "contact": "auto",
+  "foot": "right"
+ },
+ "kick6": {
+  "file": "10_06.bvh",
+  "type": "action",
+  "contact": "auto",
+  "foot": "right"
+ },
+ "kick11": {
+  "file": "11_01.bvh",
+  "type": "action",
+  "contact": "auto",
+  "foot": "right"
+ },
+ "jump": {
+  "file": "16_01.bvh",
+  "type": "action"
+ },
+ "fjump": {
+  "file": "13_11.bvh",
+  "type": "action"
+ }
+}
